@@ -41,7 +41,7 @@ func newTestServerMedia(t *testing.T, now *time.Time) (*httptest.Server, *store.
 	fv := &fakeVerifier{}
 	h := New(Deps{
 		Store: st, Verifier: fv, Now: func() time.Time { return *now },
-		Config: config.Config{AdminEmail: testAdminEmail, MediaDir: dir},
+		Config: config.Config{AdminEmail: testAdminEmail, MediaDir: dir, PublicBaseURL: "https://shop.example.com", ShopTZ: istZone(t)},
 	})
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
@@ -131,4 +131,13 @@ func errCode(m map[string]any) string {
 	e, _ := m["error"].(map[string]any)
 	c, _ := e["code"].(string)
 	return c
+}
+
+func istZone(t *testing.T) *time.Location {
+	t.Helper()
+	loc, err := time.LoadLocation("Asia/Kolkata")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return loc
 }

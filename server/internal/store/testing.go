@@ -51,3 +51,13 @@ func NextSeqForTest(t *testing.T, s *Store) int64 {
 
 // NewTestID returns a random canonical lowercase UUIDv7 (the client-generated ID format).
 func NewTestID() string { return newID() }
+
+// TapCountForTest returns the stored tap count for a product and day.
+func (s *Store) TapCountForTest(t *testing.T, productID, day string) int64 {
+	t.Helper()
+	var n int64
+	if err := s.db.QueryRow(`SELECT count FROM tap_counts WHERE product_id = ? AND day = ?`, productID, day).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}

@@ -151,3 +151,14 @@ func (a *app) requireAdmin(next http.HandlerFunc) http.HandlerFunc { return a.gu
 func (a *app) requireUserOrDevice(next http.HandlerFunc) http.HandlerFunc {
 	return a.guard(true, false, next)
 }
+
+// requireDevice admits paired display devices only; a signed-in user gets 403.
+func (a *app) requireDevice(next http.HandlerFunc) http.HandlerFunc {
+	return a.guard(true, false, func(w http.ResponseWriter, r *http.Request) {
+		if actorFrom(r).Kind != "device" {
+			writeError(w, http.StatusForbidden, "forbidden", "Only a paired tablet can do this.", nil)
+			return
+		}
+		next(w, r)
+	})
+}

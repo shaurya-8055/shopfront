@@ -53,6 +53,12 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("POST /api/v1/bulk-price/apply", a.requireAdmin(a.idempotent(a.bulkApply)))
 	mux.HandleFunc("POST /api/v1/bulk-price/{id}/undo", a.requireAdmin(a.idempotent(a.bulkUndo)))
 	mux.HandleFunc("GET /api/v1/bulk-price/{id}/undo-preview", a.requireAdmin(a.bulkUndoPreview))
+	mux.HandleFunc("POST /api/v1/devices/pairing-codes", a.requireAdmin(a.idempotent(a.createPairingCode)))
+	mux.HandleFunc("POST /api/v1/devices/redeem", a.ipLimit(a.redeemPairingCode))
+	mux.HandleFunc("GET /api/v1/devices", a.requireAdmin(a.listDevices))
+	mux.HandleFunc("DELETE /api/v1/devices/{id}", a.requireAdmin(a.idempotent(a.revokeDevice)))
+	mux.HandleFunc("POST /api/v1/taps", a.requireDevice(a.idempotent(a.postTaps)))
+	mux.HandleFunc("GET /api/v1/stats/top-products", a.requireAdmin(a.topProducts))
 	mux.HandleFunc("GET /api/v1/changes", a.requireUserOrDevice(a.changes))
 	return mux
 }
