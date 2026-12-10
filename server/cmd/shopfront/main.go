@@ -13,6 +13,7 @@ import (
 
 	"github.com/shaurya-8055/shopfront/server/internal/api"
 	"github.com/shaurya-8055/shopfront/server/internal/config"
+	"github.com/shaurya-8055/shopfront/server/internal/store"
 )
 
 func main() {
@@ -23,9 +24,16 @@ func main() {
 	}
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 
+	st, err := store.Open(cfg.DBPath)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	defer st.Close()
+
 	srv := &http.Server{
 		Addr:         ":" + cfg.Port,
-		Handler:      api.New(api.Deps{Ping: func() error { return nil }}), // Task 2 wires Store.Ping
+		Handler:      api.New(api.Deps{Ping: st.Ping}),
 		ReadTimeout:  30 * time.Second,
 		WriteTimeout: 30 * time.Second,
 	}
