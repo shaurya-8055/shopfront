@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"log/slog"
 	"net/http"
 	"sync"
@@ -81,7 +82,9 @@ func (a *app) idempotent(next http.HandlerFunc) http.HandlerFunc {
 			next(rec, r)
 			status, body = rec.status, rec.body.Bytes()
 			if status < 500 {
-				if err := a.d.Store.IdemPut(r.Context(), actor, key, status, body, a.d.Now()); err != nil {
+				// WithoutCancel: a client that timed out and hung up must still get its key recorded, or its retry applies twice.
+				// ponytail: write and idempotency record are two transactions; a crash between them can double-apply one retry; move IdemPut into the handler's tx if that ever bites
+				if err := a.d.Store.IdemPut(context.WithoutCancel(r.Context()), actor, key, status, body, a.d.Now()); err != nil {
 					slog.Error("store idempotency key", "err", err)
 				}
 			}

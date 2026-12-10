@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -38,7 +39,8 @@ func rawPost(t *testing.T, srv *httptest.Server, token, key string) (int, string
 	req.Header.Set("Idempotency-Key", key)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		t.Fatal(err)
+		t.Error(err) // may run in a goroutine
+		return 0, ""
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(resp.Body)
@@ -161,4 +163,42 @@ func TestIdempotency_Purge(t *testing.T) {
 	if _, _, ok, _ := st.IdemGet(ctx, "a", "new"); !ok {
 		t.Fatal("new row was purged")
 	}
+}
+
+// The client gave up (request context cancelled) after the write committed: the key must still be stored.
+func TestIdempotency_StoredWhenClientDisconnects(t *testing.T) {
+	srv, st, fv := newTestServer(t)
+	tok := asAdmin(t, srv, fv)
+	a := &app{d: Deps{Store: st, Now: func() time.Time { return testNow }}, ipLim: newLimiter(1000, 1000), tokenLim: newLimiter(1000, 1000)}
+	var cancel context.CancelFunc
+	h := a.idempotent(func(w http.ResponseWriter, r *http.Request) {
+		seqHandler(t, st)(w, r)
+		cancel() // the client hangs up right after the write commits
+	})
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /w", a.requireUser(func(w http.ResponseWriter, r *http.Request) {
+		var ctx context.Context
+		ctx, cancel = context.WithCancel(r.Context())
+		h(w, r.WithContext(ctx))
+	}))
+	ws := httptest.NewServer(mux)
+	t.Cleanup(ws.Close)
+
+	_, b1 := rawPost(t, ws, tok, "k")
+	if _, _, ok, _ := st.IdemGet(t.Context(), actorIDFor(t, st, srv, tok), "k"); !ok {
+		t.Fatal("key not stored after the client disconnected")
+	}
+	if _, b2 := rawPost(t, ws, tok, "k"); b2 != b1 {
+		t.Fatalf("retry = %q, want replay of %q", b2, b1)
+	}
+}
+
+func actorIDFor(t *testing.T, st *store.Store, srv *httptest.Server, tok string) string {
+	t.Helper()
+	_, me := do(t, srv, "GET", "/api/v1/me", tok, "")
+	id, _ := me["id"].(string)
+	if id == "" {
+		t.Fatalf("no id in /me: %v", me)
+	}
+	return id
 }
