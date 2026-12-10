@@ -1,6 +1,8 @@
 package store
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"path/filepath"
 	"testing"
 	"time"
@@ -47,4 +49,18 @@ func NextSeqForTest(t *testing.T, s *Store) int64 {
 		t.Fatal(err)
 	}
 	return v
+}
+
+// NewTestID returns a random canonical lowercase UUIDv7 (the client-generated ID format).
+func NewTestID() string {
+	var b [16]byte
+	rand.Read(b[:])
+	ms := uint64(time.Now().UnixMilli())
+	for i := 0; i < 6; i++ {
+		b[i] = byte(ms >> (8 * (5 - i)))
+	}
+	b[6] = 0x70 | b[6]&0x0f
+	b[8] = 0x80 | b[8]&0x3f
+	h := hex.EncodeToString(b[:])
+	return h[:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:]
 }

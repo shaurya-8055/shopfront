@@ -37,10 +37,13 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/v1/me", a.requireUser(a.me))
 	mux.HandleFunc("GET /api/v1/users", a.requireAdmin(a.listUsers))
 	mux.HandleFunc("PATCH /api/v1/users/{id}", a.requireAdmin(a.idempotent(a.patchUser)))
-	// placeholder: Task 5 replaces this with the real change feed
-	mux.HandleFunc("GET /api/v1/changes", a.requireUserOrDevice(func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]any{"changes": []any{}, "next": 0, "has_more": false})
-	}))
+	mux.HandleFunc("POST /api/v1/categories", a.requireUser(a.idempotent(a.createCategory)))
+	mux.HandleFunc("PATCH /api/v1/categories/{id}", a.requireUser(a.idempotent(a.patchCategory)))
+	mux.HandleFunc("POST /api/v1/products", a.requireUser(a.idempotent(a.createProduct)))
+	mux.HandleFunc("GET /api/v1/products/{id}", a.requireUser(a.getProduct))
+	mux.HandleFunc("PATCH /api/v1/products/{id}", a.requireUser(a.idempotent(a.patchProduct)))
+	mux.HandleFunc("DELETE /api/v1/products/{id}", a.requireUser(a.idempotent(a.deleteProduct)))
+	mux.HandleFunc("GET /api/v1/changes", a.requireUserOrDevice(a.changes))
 	return mux
 }
 

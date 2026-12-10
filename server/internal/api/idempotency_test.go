@@ -2,9 +2,11 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -15,7 +17,7 @@ import (
 )
 
 // writeServer serves POST /w behind guard -> idempotent -> h, on the same store as srv
-// (so tokens from asAdmin/asOwner work). Task 5's POST /categories makes this stand-in unnecessary.
+// (so tokens from asAdmin/asOwner work), for tests that need a handler with controlled behaviour.
 func writeServer(t *testing.T, srv *httptest.Server, st *store.Store, h http.HandlerFunc) *httptest.Server {
 	t.Helper()
 	a := &app{d: Deps{Store: st, Now: func() time.Time { return testNow }}, ipLim: newLimiter(1000, 1000), tokenLim: newLimiter(1000, 1000)}
@@ -50,13 +52,13 @@ func rawPost(t *testing.T, srv *httptest.Server, token, key string) (int, string
 func TestIdempotency_Replay(t *testing.T) {
 	srv, st, fv := newTestServer(t)
 	tok := asAdmin(t, srv, fv)
-	ws := writeServer(t, srv, st, seqHandler(t, st))
+	body := fmt.Sprintf(`{"id":%q,"name_en":"Pens","display_style":"TILES"}`, store.NewTestID())
 	before := store.NextSeqForTest(t, st) // reads the counter by advancing it once
 
-	c1, b1 := rawPost(t, ws, tok, "k1")
-	c2, b2 := rawPost(t, ws, tok, "k1")
-	if c1 != 201 || c2 != 201 || b1 != b2 {
-		t.Fatalf("replay differs: %d %q vs %d %q", c1, b1, c2, b2)
+	c1, b1 := doKey(t, srv, "POST", "/api/v1/categories", tok, body, "k1")
+	c2, b2 := doKey(t, srv, "POST", "/api/v1/categories", tok, body, "k1")
+	if c1 != 201 || c2 != 201 || !reflect.DeepEqual(b1, b2) {
+		t.Fatalf("replay differs: %d %v vs %d %v", c1, b1, c2, b2)
 	}
 	if after := store.NextSeqForTest(t, st); after != before+2 { // +1 for the single applied write, +1 for this read
 		t.Fatalf("seq advanced %d, want exactly 1 applied write", after-before-1)

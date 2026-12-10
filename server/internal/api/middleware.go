@@ -84,6 +84,8 @@ func (a *app) ipLimit(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+var errDeviceForbidden = errors.New("device token on a user-only route")
+
 func unauthenticated(w http.ResponseWriter) {
 	writeError(w, http.StatusUnauthorized, "unauthenticated", "Sign in again.", nil)
 }
@@ -98,9 +100,13 @@ func (a *app) guard(allowDevice, admin bool, next http.HandlerFunc) http.Handler
 		switch {
 		case token == "":
 			err = store.ErrUnauthenticated
-		case allowDevice && strings.HasPrefix(token, "d_"):
+		case strings.HasPrefix(token, "d_"):
 			var d store.Device
 			if d, err = a.d.Store.DeviceByToken(r.Context(), token); err == nil {
+				if !allowDevice {
+					err = errDeviceForbidden // a real device on a user-only route: 403, not 401
+					break
+				}
 				actor = Actor{ID: d.ID, Kind: "device", Name: d.Name}
 				a.d.Store.TouchDevice(r.Context(), d.ID, a.d.Now())
 			}
@@ -110,7 +116,7 @@ func (a *app) guard(allowDevice, admin bool, next http.HandlerFunc) http.Handler
 			actor = Actor{ID: u.ID, Kind: "user", Role: u.Role, Name: u.DisplayName}
 		}
 
-		known := err == nil || errors.Is(err, store.ErrPending) || errors.Is(err, store.ErrDisabled)
+		known := err == nil || errors.Is(err, store.ErrPending) || errors.Is(err, store.ErrDisabled) || errors.Is(err, errDeviceForbidden)
 		key := clientIP(r)
 		lim := a.ipLim
 		if known {
@@ -126,6 +132,8 @@ func (a *app) guard(allowDevice, admin bool, next http.HandlerFunc) http.Handler
 			writeError(w, http.StatusForbidden, "pending_approval", "Your account is waiting for approval.", nil)
 		case errors.Is(err, store.ErrDisabled):
 			writeError(w, http.StatusForbidden, "disabled", "Your account has been disabled.", nil)
+		case errors.Is(err, errDeviceForbidden):
+			writeError(w, http.StatusForbidden, "forbidden", "This device can read the catalogue but not change it.", nil)
 		case errors.Is(err, store.ErrUnauthenticated):
 			unauthenticated(w)
 		case err != nil:

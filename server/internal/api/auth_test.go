@@ -131,7 +131,7 @@ func TestNoToken(t *testing.T) {
 
 func TestDeviceCannotUseUserRoutes(t *testing.T) {
 	srv, st, _ := newTestServer(t)
-	if code, _ := do(t, srv, "GET", "/api/v1/me", asDevice(t, st), ""); code != 401 {
+	if code, _ := do(t, srv, "GET", "/api/v1/me", asDevice(t, st), ""); code != 403 {
 		t.Fatalf("code = %d", code)
 	}
 }
