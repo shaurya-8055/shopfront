@@ -1,2 +1,2 @@
 # /etc/sudoers.d/shopfront-deploy: install with `visudo -cf` first (see README).
-deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart shopfront, /usr/bin/systemctl is-active shopfront
+deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart shopfront

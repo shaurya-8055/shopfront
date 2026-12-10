@@ -2,8 +2,10 @@ name: Deploy server
 on:
   push:
     branches: [main]
-    paths: ["server/**", "deploy/**", ".github/workflows/deploy-server.yml"]
+    paths: ["server/**", ".github/workflows/deploy-server.yml"]
   workflow_dispatch:
+permissions:
+  contents: read
 concurrency: deploy-server
 jobs:
   test:
@@ -20,6 +22,7 @@ jobs:
       - run: go test -race ./...
   deploy:
     needs: test
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       HOST: ${{ secrets.DEPLOY_HOST }}
@@ -45,16 +48,38 @@ jobs:
       - name: Upload
         run: |
           scp server/shopfront deployhost:/opt/shopfront/shopfront.new
-          scp deploy/backup.sh deployhost:/opt/shopfront/backup.sh
-      - name: Swap and restart
+          scp deploy/backup.sh deployhost:/opt/shopfront/backup.sh.new
+      - name: Swap, restart, health check (rolls back on failure)
         run: |
-          ssh deployhost 'set -e; cd /opt/shopfront; chmod 755 shopfront.new backup.sh; if [ -f shopfront ]; then mv -f shopfront shopfront.prev; fi; mv shopfront.new shopfront; sudo systemctl restart shopfront'
-      - name: Health check, roll back on failure
-        run: |
+          ssh deployhost 'bash -s' <<'REMOTE'
+          set -u
+          cd /opt/shopfront
+          test -s shopfront.new && test -s backup.sh.new || { echo "upload missing or empty"; exit 1; }
+          head -c4 shopfront.new | grep -q ELF || { echo "not an ELF binary"; exit 1; }
+          chmod 755 shopfront.new backup.sh.new
+          # Only now touch the live files; keep the previous pair for rollback.
+          [ -f shopfront ] && mv -f shopfront shopfront.prev
+          [ -f backup.sh ] && mv -f backup.sh backup.sh.prev
+          mv shopfront.new shopfront
+          mv backup.sh.new backup.sh
+          rollback() {
+            if [ -f shopfront.prev ]; then
+              mv -f shopfront.prev shopfront
+              [ -f backup.sh.prev ] && mv -f backup.sh.prev backup.sh
+              sudo systemctl restart shopfront
+              echo "rolled back to the previous binary"
+            else
+              echo "no previous binary to restore"
+            fi
+            exit 1
+          }
+          sudo systemctl restart shopfront || rollback
           for _ in $(seq 1 15); do
-            if curl -fsS --max-time 4 "$HEALTH_URL" | grep -q '"ok":true'; then echo healthy; exit 0; fi
+            if curl -fsS --max-time 3 http://127.0.0.1:8090/healthz | grep -q '"ok":true'; then echo "healthy"; exit 0; fi
             sleep 2
           done
-          echo "health check failed, rolling back"
-          ssh deployhost 'set -e; cd /opt/shopfront; test -f shopfront.prev; mv -f shopfront.prev shopfront; sudo systemctl restart shopfront'
-          exit 1
+          echo "health check failed"
+          rollback
+          REMOTE
+      - name: Public health check
+        run: curl -fsS --retry 5 --retry-delay 3 --max-time 10 "$HEALTH_URL" | grep -q '"ok":true'

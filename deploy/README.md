@@ -49,34 +49,42 @@ systemctl is-active shopfront; systemctl list-timers shopfront-backup.timer
 ```
 
 ### 5. Caddy (existing `echs-caddy.service`, no ExecReload; never start the stock `caddy.service`)
+Caddy only reverse-proxies. Go serves `/media` itself (opened through `os.Root`, so symlinks cannot escape `MEDIA_DIR`): Caddy runs as root, unconfined and follows symlinks, so letting it serve a shopfront-owned directory would expose any file on this shared VM. Caddy has no file access to `/var/lib/shopfront`.
 ```bash
 TS=$(date +%Y%m%d%H%M%S)
 sudo cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak.$TS
-cat /tmp/Caddyfile.shopfront | sudo tee -a /etc/caddy/Caddyfile >/dev/null
-if sudo caddy validate --config /etc/caddy/Caddyfile; then
-  sudo caddy reload --config /etc/caddy/Caddyfile
+printf '\n' | sudo tee -a /etc/caddy/Caddyfile >/dev/null
+sudo tee -a /etc/caddy/Caddyfile </tmp/Caddyfile.shopfront >/dev/null
+if sudo /usr/local/bin/caddy validate --config /etc/caddy/Caddyfile \
+   && sudo /usr/local/bin/caddy reload --config /etc/caddy/Caddyfile; then
+  echo applied
 else
-  sudo cp /etc/caddy/Caddyfile.bak.$TS /etc/caddy/Caddyfile; echo "invalid, restored"
+  sudo cp /etc/caddy/Caddyfile.bak.$TS /etc/caddy/Caddyfile; echo "failed, restored"
 fi
-curl -fsS https://api.armymedicinesupplier.in/ -o /dev/null -w '%{http_code}\n'   # live app still answers
-curl -fsS https://poojabookdipo.armymedicinesupplier.in/healthz                   # {"ok":true,"db":true}
+curl -s -o /dev/null -w '%{http_code}\n' https://api.armymedicinesupplier.in/   # any code below 500 = live app alive
+curl -fsS https://poojabookdipo.armymedicinesupplier.in/healthz                  # {"ok":true,"db":true}
 ```
-Rollback: `sudo cp /etc/caddy/Caddyfile.bak.$TS /etc/caddy/Caddyfile && sudo caddy reload --config /etc/caddy/Caddyfile`.
+Rollback: `sudo cp /etc/caddy/Caddyfile.bak.$TS /etc/caddy/Caddyfile && sudo /usr/local/bin/caddy reload --config /etc/caddy/Caddyfile`.
 Port 8090 stays closed in firewalld; the server binds 127.0.0.1 only.
+After the first photo upload, check media caching: `curl -sI https://poojabookdipo.armymedicinesupplier.in/media/<real sha>.webp` must be 200 with `Cache-Control: public, max-age=31536000, immutable`; a missing sha must be 404 without that header.
+
+Also check the first start: `ps -eZ | grep shopfront` (SELinux domain) and `systemctl list-timers shopfront-backup.timer` (the Asia/Kolkata calendar parsed, next run 02:30 IST).
 
 ### 6. CI deploy user
 ```bash
 sudo visudo -cf /tmp/sudoers-deploy && sudo install -m 0440 -o root -g root /tmp/sudoers-deploy /etc/sudoers.d/shopfront-deploy
 ```
-This limits `deploy` to `systemctl restart shopfront` and `systemctl is-active shopfront`.
-Generate a keypair on your own machine, append the public key to `/home/deploy/.ssh/authorized_keys` (dir 0700, file 0600, owned by `deploy`), and get the host key with `ssh-keyscan -t ed25519 144.24.104.65`.
+This limits `deploy` to `systemctl restart shopfront`.
+Generate a keypair on your own machine and append the public key to `/home/deploy/.ssh/authorized_keys` (dir 0700, file 0600, owned by `deploy`) with a `restrict` prefix: `restrict ssh-ed25519 AAAA... ci`.
+Host key: on the VM run `cat /etc/ssh/ssh_host_ed25519_key.pub` and prefix it with the IP to make the `SSH_KNOWN_HOSTS` line (`144.24.104.65 ssh-ed25519 AAAA...`). `DEPLOY_HOST` must be that same IP string.
 
 GitHub repo secrets used by `.github/workflows/deploy-server.yml` (set the values yourself, none are in the repo):
 - `DEPLOY_HOST`: the VM address
 - `DEPLOY_SSH_KEY`: the private key for user `deploy`
 - `SSH_KNOWN_HOSTS`: the pinned host key line(s)
 
-A deploy: test, build arm64, upload to `shopfront.new`, keep `shopfront.prev`, swap, restart, poll `/healthz` for 30 s, restore `.prev` and fail on a bad health check.
+A deploy (push to `main` touching `server/**`): test, build arm64, upload `shopfront.new` and `backup.sh.new`, check them, then in one ssh script keep `.prev`, swap, restart, poll `http://127.0.0.1:8090/healthz` for 30 s and restore `.prev` (binary and backup.sh) on any failure; finally one public `/healthz` check (its failure fails the job without rollback).
+CI never applies unit, Caddy or env changes: those are done by hand as above.
 
 ## Publishing an APK (as the shopfront user, reading the env file)
 ```bash
@@ -92,11 +100,15 @@ Run now: `sudo systemctl start shopfront-backup.service; journalctl -u shopfront
 ## Restore
 ```bash
 sudo systemctl stop shopfront
-sudo cp /var/lib/shopfront/backups/shopfront-<STAMP>.db /var/lib/shopfront/shopfront.db
-sudo rm -f /var/lib/shopfront/shopfront.db-wal /var/lib/shopfront/shopfront.db-shm
-sudo chown shopfront:shopfront /var/lib/shopfront/shopfront.db
-sudo restorecon -v /var/lib/shopfront/shopfront.db
+sudo -u shopfront cp /var/lib/shopfront/backups/shopfront-<STAMP>.db /var/lib/shopfront/shopfront.db
+sudo -u shopfront rm -f /var/lib/shopfront/shopfront.db-wal /var/lib/shopfront/shopfront.db-shm
 sudo systemctl start shopfront
 curl -fsS https://poojabookdipo.armymedicinesupplier.in/healthz
 ```
-To test a backup without touching live data, open a copy: `sqlite3 /tmp/copy.db 'PRAGMA integrity_check; SELECT count(*) FROM products;'`.
+Test a backup without touching live data:
+```bash
+sudo dnf install -y sqlite
+sudo -u shopfront cp /var/lib/shopfront/backups/shopfront-<STAMP>.db /tmp/restore-test.db
+sudo -u shopfront sqlite3 /tmp/restore-test.db 'PRAGMA integrity_check; SELECT count(*) FROM products;'
+sudo rm /tmp/restore-test.db
+```
