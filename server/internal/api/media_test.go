@@ -240,3 +240,40 @@ func TestPhoto_PatchDeleteGone(t *testing.T) {
 		t.Fatalf("tombstone not last in changes: %v", m)
 	}
 }
+
+// A cut upload must not poison its Idempotency-Key: the retry with the same key has to go through.
+func TestMedia_CutUploadRetriesWithSameKey(t *testing.T) {
+	now := testNow
+	srv, st, fv, dir := newTestServerMedia(t, &now)
+	tok, _ := asOwner(t, srv, st, fv)
+	img := fixture(t)
+	path := srv.URL + "/api/v1/media/" + sha(img)
+	// Declared length longer than what is sent, then the connection closes: the server sees an unexpected EOF.
+	req, _ := http.NewRequest("PUT", path, io.MultiReader(bytes.NewReader(img[:20]), errReader{}))
+	req.Header.Set("Idempotency-Key", "K")
+	req.Header.Set("Authorization", "Bearer "+tok)
+	if resp, err := http.DefaultClient.Do(req); err == nil {
+		resp.Body.Close()
+	}
+	time.Sleep(300 * time.Millisecond)
+	if code, b := doKey(t, srv, "PUT", "/api/v1/media/"+sha(img), tok, string(img), "K"); code != 201 {
+		t.Fatalf("retry = %d %v", code, b)
+	}
+	if _, err := os.Stat(filepath.Join(dir, sha(img)+".webp")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPhotoWrites_NoToken401(t *testing.T) {
+	srv, _, _ := newTestServer(t)
+	id := store.NewTestID()
+	for _, c := range []struct{ method, path, body string }{
+		{"POST", "/api/v1/products/" + id + "/photos", `{}`},
+		{"PATCH", "/api/v1/photos/" + id, `{"position":1}`},
+		{"DELETE", "/api/v1/photos/" + id, ""},
+	} {
+		if code, b := do(t, srv, c.method, c.path, "", c.body); code != 401 || errCode(b) != "unauthenticated" {
+			t.Errorf("%s %s: %d %v", c.method, c.path, code, b)
+		}
+	}
+}

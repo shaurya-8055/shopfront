@@ -50,6 +50,14 @@ type recorder struct {
 	header http.Header
 	status int
 	body   bytes.Buffer
+	skip   bool // set by noStore: do not record this response
+}
+
+// noStore tells idempotent not to record the response being written, so a retry runs the handler again.
+func noStore(w http.ResponseWriter) {
+	if r, ok := w.(*recorder); ok {
+		r.skip = true
+	}
 }
 
 func (r *recorder) Header() http.Header         { return r.header }
@@ -81,7 +89,7 @@ func (a *app) idempotent(next http.HandlerFunc) http.HandlerFunc {
 			rec := &recorder{header: http.Header{}, status: http.StatusOK}
 			next(rec, r)
 			status, body = rec.status, rec.body.Bytes()
-			if status < 500 {
+			if status < 500 && !rec.skip {
 				// WithoutCancel: a client that timed out and hung up must still get its key recorded, or its retry applies twice.
 				// ponytail: write and idempotency record are two transactions; a crash between them can double-apply one retry; move IdemPut into the handler's tx if that ever bites
 				if err := a.d.Store.IdemPut(context.WithoutCancel(r.Context()), actor, key, status, body, a.d.Now()); err != nil {

@@ -49,6 +49,7 @@ func (a *app) putMedia(w http.ResponseWriter, r *http.Request) {
 		tooLarge(w)
 		return
 	case err != nil:
+		noStore(w) // a retry with the same key must be allowed to succeed
 		invalid(w, "", "Upload incomplete.")
 		return
 	}
@@ -67,9 +68,12 @@ func (a *app) putMedia(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// 0644: CreateTemp makes 0600, and the web server that serves these files runs as another user.
-	if err := errors.Join(f.Sync(), f.Close(), os.Chmod(f.Name(), 0o644), os.Rename(f.Name(), final)); err != nil {
-		storeErr(w, err)
-		return
+	// One after another, rename last: a failed step must never publish a file.
+	for _, step := range []func() error{f.Sync, f.Close, func() error { return os.Chmod(f.Name(), 0o644) }, func() error { return os.Rename(f.Name(), final) }} {
+		if err := step(); err != nil {
+			storeErr(w, err)
+			return
+		}
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"sha": sha, "size": n})
 }
