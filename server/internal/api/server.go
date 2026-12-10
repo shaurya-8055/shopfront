@@ -43,6 +43,8 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/v1/products/{id}", a.requireUser(a.getProduct))
 	mux.HandleFunc("PATCH /api/v1/products/{id}", a.requireUser(a.idempotent(a.patchProduct)))
 	mux.HandleFunc("DELETE /api/v1/products/{id}", a.requireUser(a.idempotent(a.deleteProduct)))
+	mux.HandleFunc("PUT /api/v1/products/{id}/price", a.requireUser(a.idempotent(a.setPrice)))
+	mux.HandleFunc("GET /api/v1/products/{id}/price-history", a.requireUser(a.priceHistory))
 	mux.HandleFunc("GET /api/v1/changes", a.requireUserOrDevice(a.changes))
 	return mux
 }
