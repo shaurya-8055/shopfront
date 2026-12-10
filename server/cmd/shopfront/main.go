@@ -32,11 +32,15 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
+	done := make(chan struct{})
 	go func() {
+		defer close(done)
 		<-ctx.Done()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		srv.Shutdown(shutdownCtx)
+		if err := srv.Shutdown(shutdownCtx); err != nil {
+			log.Error("shutdown failed", "err", err)
+		}
 	}()
 
 	log.Info("listening", "addr", srv.Addr)
@@ -44,5 +48,6 @@ func main() {
 		log.Error("server failed", "err", err)
 		os.Exit(1)
 	}
+	<-done // ListenAndServe returns immediately on Shutdown; wait for draining to finish
 	log.Info("stopped")
 }
