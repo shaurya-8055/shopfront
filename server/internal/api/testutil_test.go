@@ -87,9 +87,23 @@ func asDevice(t *testing.T, st *store.Store) string {
 }
 
 // do sends a request with an optional bearer token and JSON body; returns status and the decoded JSON object.
+// Writes get a fresh random Idempotency-Key.
 func do(t *testing.T, srv *httptest.Server, method, path, token, body string) (int, map[string]any) {
 	t.Helper()
+	key := ""
+	if method != "GET" {
+		key = store.NewToken("k_")
+	}
+	return doKey(t, srv, method, path, token, body, key)
+}
+
+// doKey is do with an explicit Idempotency-Key; "" sends none.
+func doKey(t *testing.T, srv *httptest.Server, method, path, token, body, key string) (int, map[string]any) {
+	t.Helper()
 	req, _ := http.NewRequest(method, srv.URL+path, strings.NewReader(body))
+	if key != "" {
+		req.Header.Set("Idempotency-Key", key)
+	}
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}

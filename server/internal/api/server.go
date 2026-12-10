@@ -19,9 +19,10 @@ type Deps struct {
 }
 
 type app struct {
-	d        Deps
-	ipLim    *limiter // unauthenticated and bad-token requests, per client IP
-	tokenLim *limiter // authenticated requests, per token
+	d         Deps
+	ipLim     *limiter // unauthenticated and bad-token requests, per client IP
+	tokenLim  *limiter // authenticated requests, per token
+	idemLocks keyLocks
 }
 
 func New(d Deps) http.Handler {
@@ -35,7 +36,7 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("POST /api/v1/auth/logout", a.requireUser(a.logout))
 	mux.HandleFunc("GET /api/v1/me", a.requireUser(a.me))
 	mux.HandleFunc("GET /api/v1/users", a.requireAdmin(a.listUsers))
-	mux.HandleFunc("PATCH /api/v1/users/{id}", a.requireAdmin(a.patchUser))
+	mux.HandleFunc("PATCH /api/v1/users/{id}", a.requireAdmin(a.idempotent(a.patchUser)))
 	// placeholder: Task 5 replaces this with the real change feed
 	mux.HandleFunc("GET /api/v1/changes", a.requireUserOrDevice(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"changes": []any{}, "next": 0, "has_more": false})

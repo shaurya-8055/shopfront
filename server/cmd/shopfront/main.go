@@ -44,6 +44,7 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
+	go purgeIdempotency(ctx, st, log)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -62,4 +63,20 @@ func main() {
 	}
 	<-done // ListenAndServe returns immediately on Shutdown; wait for draining to finish
 	log.Info("stopped")
+}
+
+// purgeIdempotency forgets idempotency keys older than 30 days, at startup and then daily, until ctx ends.
+func purgeIdempotency(ctx context.Context, st *store.Store, log *slog.Logger) {
+	tick := time.NewTicker(24 * time.Hour)
+	defer tick.Stop()
+	for {
+		if _, err := st.IdemPurge(ctx, time.Now().Add(-30*24*time.Hour)); err != nil && ctx.Err() == nil {
+			log.Error("idempotency purge failed", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
 }

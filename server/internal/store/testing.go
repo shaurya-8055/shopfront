@@ -30,3 +30,21 @@ func CreateTestDevice(t *testing.T, s *Store, name string) string {
 	}
 	return token
 }
+
+// NextSeqForTest advances the global change counter in its own transaction, as a real write would, and returns it.
+func NextSeqForTest(t *testing.T, s *Store) int64 {
+	t.Helper()
+	tx, err := s.db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := s.nextSeq(tx)
+	if err != nil {
+		tx.Rollback()
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
