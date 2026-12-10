@@ -32,6 +32,7 @@ func main() {
 		os.Exit(1)
 	}
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	slog.SetDefault(log)
 
 	if err := os.MkdirAll(cfg.MediaDir, 0o755); err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -46,7 +47,7 @@ func main() {
 	defer st.Close()
 
 	srv := &http.Server{
-		Addr: ":" + cfg.Port,
+		Addr: "127.0.0.1:" + cfg.Port, // Caddy proxies here; never exposed directly
 		Handler: api.New(api.Deps{
 			Store: st, Config: cfg, Now: time.Now,
 			Verifier: auth.NewGoogleVerifier(cfg.GoogleClientIDs),

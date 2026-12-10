@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/shaurya-8055/shopfront/server/internal/store"
@@ -16,7 +17,9 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	return true
 }
 
-func internalError(w http.ResponseWriter) {
+// internalError logs err (never request data) and sends the generic 500.
+func internalError(w http.ResponseWriter, err error) {
+	slog.Error("internal error", "err", err)
 	writeError(w, http.StatusInternalServerError, "internal", "Something went wrong.", nil)
 }
 
@@ -35,7 +38,7 @@ func (a *app) googleSignIn(w http.ResponseWriter, r *http.Request) {
 	now := a.d.Now()
 	u, err := a.d.Store.UpsertGoogleUser(r.Context(), id, a.d.Config.AdminEmail, now)
 	if err != nil {
-		internalError(w)
+		internalError(w, err)
 		return
 	}
 	switch u.Status {
@@ -46,7 +49,7 @@ func (a *app) googleSignIn(w http.ResponseWriter, r *http.Request) {
 	default:
 		token, err := a.d.Store.CreateSession(r.Context(), u.ID, now)
 		if err != nil {
-			internalError(w)
+			internalError(w, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"session_token": token, "user": u})
@@ -55,7 +58,7 @@ func (a *app) googleSignIn(w http.ResponseWriter, r *http.Request) {
 
 func (a *app) logout(w http.ResponseWriter, r *http.Request) {
 	if err := a.d.Store.RevokeSession(r.Context(), bearer(r)); err != nil {
-		internalError(w)
+		internalError(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -65,7 +68,7 @@ func (a *app) me(w http.ResponseWriter, r *http.Request) {
 	// the guard just authenticated this user, so the lookup only fails if the DB does
 	u, err := a.d.Store.UserBySession(r.Context(), bearer(r), a.d.Now())
 	if err != nil {
-		internalError(w)
+		internalError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, u)
@@ -74,7 +77,7 @@ func (a *app) me(w http.ResponseWriter, r *http.Request) {
 func (a *app) listUsers(w http.ResponseWriter, r *http.Request) {
 	users, err := a.d.Store.ListUsers(r.Context())
 	if err != nil {
-		internalError(w)
+		internalError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"users": users})
@@ -115,7 +118,7 @@ func (a *app) patchUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		internalError(w)
+		internalError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"user": u})

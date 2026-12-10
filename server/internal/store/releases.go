@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"time"
@@ -96,6 +97,14 @@ func (s *Store) PublishAPK(ctx context.Context, mediaDir, srcPath string, r Rele
 		if err := step(); err != nil {
 			return r, err
 		}
+	}
+	if d, err := os.Open(dir); err == nil { // flush the rename; the file is already in place, so only log
+		if err := d.Sync(); err != nil {
+			slog.Error("sync release dir", "err", err)
+		}
+		d.Close()
+	} else {
+		slog.Error("sync release dir", "err", err)
 	}
 	if err := tx.Commit(); err != nil {
 		os.Remove(final)

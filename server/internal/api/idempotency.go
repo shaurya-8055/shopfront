@@ -82,7 +82,7 @@ func (a *app) idempotent(next http.HandlerFunc) http.HandlerFunc {
 
 		status, body, ok, err := a.d.Store.IdemGet(r.Context(), actor, key)
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, "internal", "Something went wrong.", nil)
+			internalError(w, err)
 			return
 		}
 		if !ok {

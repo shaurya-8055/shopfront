@@ -5,9 +5,11 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/shaurya-8055/shopfront/server/internal/store"
 )
@@ -23,6 +25,10 @@ func tooLarge(w http.ResponseWriter) {
 // putMedia stores a WebP under its SHA-256. The body goes to a temp file while it is hashed and is renamed
 // into place only once it checks out; the deferred Remove clears the temp file on every other path.
 func (a *app) putMedia(w http.ResponseWriter, r *http.Request) {
+	// A 2 MB upload over a slow mobile link can outlast the server's 30 s ReadTimeout.
+	if err := http.NewResponseController(w).SetReadDeadline(time.Now().Add(2 * time.Minute)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		slog.Error("extend read deadline", "err", err)
+	}
 	sha := r.PathValue("sha")
 	if !store.ShaRE.MatchString(sha) {
 		invalid(w, "sha", "The hash in the URL must be 64 lowercase hex characters.")
@@ -75,7 +81,20 @@ func (a *app) putMedia(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	syncDir(dir)
 	writeJSON(w, http.StatusCreated, map[string]any{"sha": sha, "size": n})
+}
+
+// syncDir flushes the directory entry of a just-renamed file; the file is already in place, so failure is only logged.
+func syncDir(dir string) {
+	d, err := os.Open(dir)
+	if err == nil {
+		err = d.Sync()
+		d.Close()
+	}
+	if err != nil {
+		slog.Error("sync media dir", "err", err)
+	}
 }
 
 var photoKeys = []string{"position", "sha_thumb", "sha_medium", "sha_full", "width", "height"}

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net"
 	"net/http"
 	"strings"
@@ -108,7 +109,9 @@ func (a *app) guard(allowDevice, admin bool, next http.HandlerFunc) http.Handler
 					break
 				}
 				actor = Actor{ID: d.ID, Kind: "device", Name: d.Name}
-				a.d.Store.TouchDevice(r.Context(), d.ID, a.d.Now())
+				if terr := a.d.Store.TouchDevice(r.Context(), d.ID, a.d.Now()); terr != nil {
+					slog.Error("touch device", "err", terr)
+				}
 			}
 		default:
 			var u store.User
@@ -137,7 +140,7 @@ func (a *app) guard(allowDevice, admin bool, next http.HandlerFunc) http.Handler
 		case errors.Is(err, store.ErrUnauthenticated):
 			unauthenticated(w)
 		case err != nil:
-			writeError(w, http.StatusInternalServerError, "internal", "Something went wrong.", nil)
+			internalError(w, err)
 		case admin && actor.Role != "ADMIN":
 			writeError(w, http.StatusForbidden, "forbidden", "Only an admin can do this.", nil)
 		default:

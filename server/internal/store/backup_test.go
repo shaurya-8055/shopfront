@@ -40,3 +40,34 @@ func TestBackup_KeepsNewest14(t *testing.T) {
 		t.Fatal("oldest backup not pruned")
 	}
 }
+
+func TestBackup_PruneFailureStillReturnsPath(t *testing.T) {
+	s := OpenTest(t)
+	out := filepath.Join(t.TempDir(), "bk")
+	now := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	// an old "backup" that cannot be removed: a non-empty directory
+	old := filepath.Join(out, "shopfront-20250101T000000Z.db")
+	os.MkdirAll(filepath.Join(old, "x"), 0o700)
+	p, err := s.Backup(context.Background(), out, now, 1)
+	if err != nil || p == "" {
+		t.Fatalf("Backup = %q, %v; want path and nil error", p, err)
+	}
+	if _, err := os.Stat(p); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestBackup_OutDirWithGlobChars(t *testing.T) {
+	s := OpenTest(t)
+	out := filepath.Join(t.TempDir(), "bk[1]")
+	now := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	for i := 0; i < 3; i++ {
+		if _, err := s.Backup(context.Background(), out, now.AddDate(0, 0, i), 2); err != nil {
+			t.Fatal(err)
+		}
+	}
+	es, _ := os.ReadDir(out)
+	if len(es) != 2 {
+		t.Fatalf("%d files, want 2", len(es))
+	}
+}

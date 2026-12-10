@@ -3,8 +3,8 @@ package api
 import (
 	_ "embed"
 	"html/template"
+	"log/slog"
 	"net/http"
-	"strings"
 
 	"github.com/shaurya-8055/shopfront/server/internal/store"
 )
@@ -14,9 +14,9 @@ var appPageSrc string
 
 var appPage = template.Must(template.New("app").Parse(appPageSrc))
 
-// releaseURL is where the APK is served; one trailing slash on the base is trimmed so there is no "//media".
+// releaseURL is where the APK is served; config.Load already trimmed the base's trailing slash.
 func (a *app) releaseURL(r store.Release) string {
-	return strings.TrimSuffix(a.d.Config.PublicBaseURL, "/") + "/media/app/" + r.FileName
+	return a.d.Config.PublicBaseURL + "/media/app/" + r.FileName
 }
 
 func (a *app) latestRelease(w http.ResponseWriter, r *http.Request) {
@@ -43,5 +43,7 @@ func (a *app) appPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	appPage.Execute(w, data)
+	if err := appPage.Execute(w, data); err != nil {
+		slog.Error("render app page", "err", err)
+	}
 }

@@ -36,6 +36,7 @@ func Load(getenv func(string) string) (Config, error) {
 			return Config{}, fmt.Errorf("%s is required", f.name)
 		}
 	}
+	c.PublicBaseURL = strings.TrimRight(c.PublicBaseURL, "/")
 	for _, id := range strings.Split(req("GOOGLE_CLIENT_IDS"), ",") {
 		if id = strings.TrimSpace(id); id != "" {
 			c.GoogleClientIDs = append(c.GoogleClientIDs, id)

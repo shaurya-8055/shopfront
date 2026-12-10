@@ -149,7 +149,7 @@ func TestLatest_NoDoubleSlash(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := New(Deps{Store: st, Now: func() time.Time { return testNow },
-		Config: config.Config{MediaDir: dir, PublicBaseURL: "https://shop.example.com/", ShopTZ: istZone(t)}})
+		Config: config.Config{MediaDir: dir, PublicBaseURL: "https://shop.example.com", ShopTZ: istZone(t)}})
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 	_, body := do(t, srv, "GET", "/api/v1/app/latest", "", "")

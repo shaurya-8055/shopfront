@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"log/slog"
 	"net/http"
 	"slices"
 
@@ -78,7 +77,6 @@ func storeErr(w http.ResponseWriter, err error) {
 	case errors.Is(err, store.ErrUndoExpired):
 		writeError(w, http.StatusConflict, "undo_expired", "Bulk changes can only be undone within 24 hours.", nil)
 	default:
-		slog.Error("store", "err", err)
-		writeError(w, http.StatusInternalServerError, "internal", "Something went wrong.", nil)
+		internalError(w, err)
 	}
 }

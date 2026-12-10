@@ -48,3 +48,15 @@ func TestLoad_OK(t *testing.T) {
 		t.Errorf("unexpected config %+v", c)
 	}
 }
+
+func TestLoad_TrimsTrailingSlashOnBaseURL(t *testing.T) {
+	m := map[string]string{}
+	for k, v := range full {
+		m[k] = v
+	}
+	m["PUBLIC_BASE_URL"] = "https://shop.example.com//"
+	c, err := Load(env(m))
+	if err != nil || c.PublicBaseURL != "https://shop.example.com" {
+		t.Fatalf("got %q, %v", c.PublicBaseURL, err)
+	}
+}
