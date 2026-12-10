@@ -1,0 +1,15 @@
+[Unit]
+Description=Shopfront nightly backup
+
+[Service]
+Type=oneshot
+User=shopfront
+Group=shopfront
+EnvironmentFile=/etc/shopfront/env
+WorkingDirectory=/var/lib/shopfront
+ExecStart=/opt/shopfront/backup.sh
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/shopfront
+ProtectHome=yes
+PrivateTmp=yes

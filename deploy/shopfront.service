@@ -1,0 +1,21 @@
+[Unit]
+Description=Shopfront catalogue API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=shopfront
+Group=shopfront
+EnvironmentFile=/etc/shopfront/env
+WorkingDirectory=/var/lib/shopfront
+ExecStart=/opt/shopfront/shopfront
+Restart=always
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/shopfront
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
