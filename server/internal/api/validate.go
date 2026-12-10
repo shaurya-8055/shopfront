@@ -73,6 +73,10 @@ func storeErr(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "already_exists", "An item with this id already exists.", nil)
 	case errors.Is(err, store.ErrDuplicateBarcode):
 		writeError(w, http.StatusConflict, "duplicate_barcode", "Another product already uses this barcode.", nil)
+	case errors.Is(err, store.ErrAlreadyUndone):
+		writeError(w, http.StatusConflict, "already_undone", "This bulk change was already undone.", nil)
+	case errors.Is(err, store.ErrUndoExpired):
+		writeError(w, http.StatusConflict, "undo_expired", "Bulk changes can only be undone within 24 hours.", nil)
 	default:
 		slog.Error("store", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal", "Something went wrong.", nil)
