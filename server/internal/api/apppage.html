@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shopfront</title>
+<style>
+body{font-family:sans-serif;margin:0;padding:24px;max-width:480px;margin:0 auto;line-height:1.5}
+h1{font-size:28px}
+.btn{display:block;background:#1a7f37;color:#fff;text-decoration:none;text-align:center;font-size:22px;font-weight:bold;padding:20px 12px;border-radius:12px;margin:24px 0}
+ol{padding-left:24px;font-size:18px}
+li{margin-bottom:12px}
+.v{color:#555;text-align:center}
+</style>
+</head>
+<body>
+<h1>Shopfront</h1>
+{{if .URL}}
+<a class="btn" href="{{.URL}}">Download app / ऐप डाउनलोड करें</a>
+<p class="v">Version {{.Version}}</p>
+<ol>
+<li>Open the file<br>फ़ाइल खोलें</li>
+<li>Allow installs from this source<br>इस स्रोत से इंस्टॉल करने की अनुमति दें</li>
+<li>Install<br>इंस्टॉल करें</li>
+<li>Open<br>ऐप खोलें</li>
+</ol>
+{{else}}
+<p>No app published yet / अभी कोई ऐप उपलब्ध नहीं है</p>
+{{end}}
+</body>
+</html>

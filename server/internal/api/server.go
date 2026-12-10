@@ -59,6 +59,8 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("DELETE /api/v1/devices/{id}", a.requireAdmin(a.idempotent(a.revokeDevice)))
 	mux.HandleFunc("POST /api/v1/taps", a.requireDevice(a.idempotent(a.postTaps)))
 	mux.HandleFunc("GET /api/v1/stats/top-products", a.requireAdmin(a.topProducts))
+	mux.HandleFunc("GET /api/v1/app/latest", a.ipLimit(a.latestRelease))
+	mux.HandleFunc("GET /app", a.ipLimit(a.appPage))
 	mux.HandleFunc("GET /api/v1/changes", a.requireUserOrDevice(a.changes))
 	return mux
 }

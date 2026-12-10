@@ -18,6 +18,14 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "publish-apk":
+			os.Exit(publishAPK(os.Args[2:]))
+		case "backup":
+			os.Exit(backupDB(os.Args[2:]))
+		}
+	}
 	cfg, err := config.Load(os.Getenv)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
