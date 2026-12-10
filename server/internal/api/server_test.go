@@ -1,15 +1,16 @@
 package api
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/shaurya-8055/shopfront/server/internal/store"
 )
 
 func TestHealthz(t *testing.T) {
-	h := New(Deps{Ping: func(context.Context) error { return nil }})
+	h := New(Deps{Store: store.OpenTest(t)})
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest("GET", "/healthz", nil))
 	if rec.Code != http.StatusOK {

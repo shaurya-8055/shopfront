@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/shaurya-8055/shopfront/server/internal/api"
+	"github.com/shaurya-8055/shopfront/server/internal/auth"
 	"github.com/shaurya-8055/shopfront/server/internal/config"
 	"github.com/shaurya-8055/shopfront/server/internal/store"
 )
@@ -32,8 +33,11 @@ func main() {
 	defer st.Close()
 
 	srv := &http.Server{
-		Addr:         ":" + cfg.Port,
-		Handler:      api.New(api.Deps{Ping: st.Ping}),
+		Addr: ":" + cfg.Port,
+		Handler: api.New(api.Deps{
+			Store: st, Config: cfg, Now: time.Now,
+			Verifier: auth.NewGoogleVerifier(cfg.GoogleClientIDs),
+		}),
 		ReadTimeout:  30 * time.Second,
 		WriteTimeout: 30 * time.Second,
 	}

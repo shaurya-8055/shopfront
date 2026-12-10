@@ -3,6 +3,7 @@ package store
 import (
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // OpenTest opens a fresh migrated database in t.TempDir(), closed on cleanup.
@@ -14,4 +15,18 @@ func OpenTest(t *testing.T) *Store {
 	}
 	t.Cleanup(func() { s.Close() })
 	return s
+}
+
+// CreateTestDevice inserts a device row and returns its bearer token. Task 9 adds real pairing.
+func CreateTestDevice(t *testing.T, s *Store, name string) string {
+	t.Helper()
+	token := NewToken("d_")
+	_, err := s.db.Exec(
+		`INSERT INTO devices (id, kind, name, token_hash, pin_hash, paired_by, created_at)
+		 VALUES (?, 'TABLET', ?, ?, 'test-pin-hash', 'test', ?)`,
+		randomString(16), name, HashToken(token), ts(time.Now()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return token
 }

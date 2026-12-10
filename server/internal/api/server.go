@@ -2,28 +2,55 @@
 package api
 
 import (
-	"context"
-	"encoding/json"
 	"net/http"
+	"time"
+
+	"github.com/shaurya-8055/shopfront/server/internal/auth"
+	"github.com/shaurya-8055/shopfront/server/internal/config"
+	"github.com/shaurya-8055/shopfront/server/internal/store"
 )
 
 // Deps are the handlers' dependencies; it grows as later tasks add features.
 type Deps struct {
-	Ping func(context.Context) error // database liveness check
+	Store    *store.Store
+	Verifier auth.Verifier
+	Config   config.Config
+	Now      func() time.Time
+}
+
+type app struct {
+	d        Deps
+	ipLim    *limiter // unauthenticated and bad-token requests, per client IP
+	tokenLim *limiter // authenticated requests, per token
 }
 
 func New(d Deps) http.Handler {
+	if d.Now == nil {
+		d.Now = time.Now
+	}
+	a := &app{d: d, ipLim: newLimiter(20, 10), tokenLim: newLimiter(120, 30)}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		db := d.Ping(r.Context()) == nil
-		w.Header().Set("Content-Type", "application/json")
-		if !db {
-			w.WriteHeader(http.StatusServiceUnavailable)
-		}
-		json.NewEncoder(w).Encode(struct {
-			OK bool `json:"ok"`
-			DB bool `json:"db"`
-		}{db, db})
-	})
+	mux.HandleFunc("GET /healthz", a.healthz)
+	mux.HandleFunc("POST /api/v1/auth/google", a.ipLimit(a.googleSignIn))
+	mux.HandleFunc("POST /api/v1/auth/logout", a.requireUser(a.logout))
+	mux.HandleFunc("GET /api/v1/me", a.requireUser(a.me))
+	mux.HandleFunc("GET /api/v1/users", a.requireAdmin(a.listUsers))
+	mux.HandleFunc("PATCH /api/v1/users/{id}", a.requireAdmin(a.patchUser))
+	// placeholder: Task 5 replaces this with the real change feed
+	mux.HandleFunc("GET /api/v1/changes", a.requireUserOrDevice(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{"changes": []any{}, "next": 0, "has_more": false})
+	}))
 	return mux
+}
+
+func (a *app) healthz(w http.ResponseWriter, r *http.Request) {
+	db := a.d.Store.Ping(r.Context()) == nil
+	status := http.StatusOK
+	if !db {
+		status = http.StatusServiceUnavailable
+	}
+	writeJSON(w, status, struct {
+		OK bool `json:"ok"`
+		DB bool `json:"db"`
+	}{db, db})
 }
