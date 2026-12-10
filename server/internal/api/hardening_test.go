@@ -1,11 +1,18 @@
 package api
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
+	"github.com/shaurya-8055/shopfront/server/internal/config"
+	"github.com/shaurya-8055/shopfront/server/internal/store"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 // guardedRoutes must match every requireUser/requireAdmin/requireDevice/requireUserOrDevice route in server.go.
@@ -85,5 +92,44 @@ func TestClientIP(t *testing.T) {
 		if got := clientIP(r); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
+	}
+}
+
+// The idempotency recorder wraps the writer on PUT /media; the extended read deadline must still reach the connection.
+func TestPutMedia_SlowUploadSurvivesServerReadTimeout(t *testing.T) {
+	old := mediaReadWindow
+	mediaReadWindow = 10 * time.Second
+	t.Cleanup(func() { mediaReadWindow = old })
+	now := testNow
+	fv := &fakeVerifier{}
+	h := New(Deps{Store: store.OpenTest(t), Verifier: fv, Now: func() time.Time { return now },
+		Config: config.Config{AdminEmail: testAdminEmail, MediaDir: t.TempDir(), ShopTZ: istZone(t)}})
+	srv := httptest.NewUnstartedServer(h)
+	srv.Config.ReadTimeout = 300 * time.Millisecond
+	srv.Start()
+	t.Cleanup(srv.Close)
+	tok := asAdmin(t, srv, fv)
+
+	body := append([]byte("RIFF\x00\x00\x00\x00WEBP"), bytes.Repeat([]byte("x"), 100)...)
+	sum := sha256.Sum256(body)
+	pr, pw := io.Pipe()
+	go func() { // trickle in over ~1 s, well past the 300 ms server ReadTimeout
+		defer pw.Close()
+		for i := 0; i < len(body); i += 28 {
+			time.Sleep(250 * time.Millisecond)
+			pw.Write(body[i:min(i+28, len(body))])
+		}
+	}()
+	req, _ := http.NewRequest("PUT", srv.URL+"/api/v1/media/"+hex.EncodeToString(sum[:]), pr)
+	req.Header.Set("Authorization", "Bearer "+tok)
+	req.Header.Set("Idempotency-Key", "slow")
+	c := &http.Client{Timeout: 15 * time.Second}
+	resp, err := c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 201 {
+		t.Fatalf("slow upload = %d, want 201", resp.StatusCode)
 	}
 }

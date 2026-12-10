@@ -51,6 +51,7 @@ type recorder struct {
 	status int
 	body   bytes.Buffer
 	skip   bool // set by noStore: do not record this response
+	real   http.ResponseWriter
 }
 
 // noStore tells idempotent not to record the response being written, so a retry runs the handler again.
@@ -59,6 +60,9 @@ func noStore(w http.ResponseWriter) {
 		r.skip = true
 	}
 }
+
+// Unwrap lets http.ResponseController reach the real connection (e.g. to extend a read deadline).
+func (r *recorder) Unwrap() http.ResponseWriter { return r.real }
 
 func (r *recorder) Header() http.Header         { return r.header }
 func (r *recorder) WriteHeader(status int)      { r.status = status }
@@ -86,7 +90,7 @@ func (a *app) idempotent(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		if !ok {
-			rec := &recorder{header: http.Header{}, status: http.StatusOK}
+			rec := &recorder{header: http.Header{}, status: http.StatusOK, real: w}
 			next(rec, r)
 			status, body = rec.status, rec.body.Bytes()
 			if status < 500 && !rec.skip {

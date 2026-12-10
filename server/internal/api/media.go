@@ -16,6 +16,9 @@ import (
 
 const maxMedia = 2 << 20
 
+// mediaReadWindow is how long one upload may take to arrive (a var so a test can shorten it).
+var mediaReadWindow = 2 * time.Minute
+
 func mediaPath(dir, sha string) string { return filepath.Join(dir, sha+".webp") }
 
 func tooLarge(w http.ResponseWriter) {
@@ -26,7 +29,7 @@ func tooLarge(w http.ResponseWriter) {
 // into place only once it checks out; the deferred Remove clears the temp file on every other path.
 func (a *app) putMedia(w http.ResponseWriter, r *http.Request) {
 	// A 2 MB upload over a slow mobile link can outlast the server's 30 s ReadTimeout.
-	if err := http.NewResponseController(w).SetReadDeadline(time.Now().Add(2 * time.Minute)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+	if err := http.NewResponseController(w).SetReadDeadline(time.Now().Add(mediaReadWindow)); err != nil && !errors.Is(err, http.ErrNotSupported) {
 		slog.Error("extend read deadline", "err", err)
 	}
 	sha := r.PathValue("sha")
