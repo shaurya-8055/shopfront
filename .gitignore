@@ -1,0 +1,9 @@
+.env
+*.db*
+media/
+*.jks
+key.properties
+local.properties
+build/
+.gradle/
+.superpowers/
