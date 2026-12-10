@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/shaurya-8055/shopfront/server/internal/store"
@@ -98,6 +100,36 @@ func syncDir(dir string) {
 	if err != nil {
 		slog.Error("sync media dir", "err", err)
 	}
+}
+
+var apkRE = regexp.MustCompile(`^app/shopfront-[0-9]+\.apk$`)
+
+// getMedia serves uploaded photos and published APKs straight from MEDIA_DIR. Only two name shapes are
+// allowed and files are opened through os.Root, so a symlink can never lead outside MEDIA_DIR.
+// The immutable cache header is set only on a hit, so a 404 for a not-yet-uploaded photo is not cached.
+func (a *app) getMedia(w http.ResponseWriter, r *http.Request) {
+	name, ctype := r.PathValue("path"), ""
+	switch {
+	case strings.HasSuffix(name, ".webp") && store.ShaRE.MatchString(strings.TrimSuffix(name, ".webp")):
+		ctype = "image/webp"
+	case apkRE.MatchString(name):
+		ctype = "application/vnd.android.package-archive"
+	}
+	if ctype != "" {
+		if root, err := os.OpenRoot(a.d.Config.MediaDir); err == nil {
+			defer root.Close()
+			if f, err := root.Open(name); err == nil {
+				defer f.Close()
+				if fi, err := f.Stat(); err == nil && fi.Mode().IsRegular() {
+					w.Header().Set("Content-Type", ctype)
+					w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+					http.ServeContent(w, r, name, fi.ModTime(), f)
+					return
+				}
+			}
+		}
+	}
+	writeError(w, http.StatusNotFound, "not_found", "Not found.", nil)
 }
 
 var photoKeys = []string{"position", "sha_thumb", "sha_medium", "sha_full", "width", "height"}

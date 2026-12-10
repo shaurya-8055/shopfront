@@ -62,6 +62,7 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/v1/app/latest", a.ipLimit(a.latestRelease))
 	mux.HandleFunc("GET /app", a.ipLimit(a.appPage))
 	mux.HandleFunc("GET /api/v1/changes", a.requireUserOrDevice(a.changes))
+	mux.HandleFunc("GET /media/{path...}", a.getMedia)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "Not found.", nil)
 	})
