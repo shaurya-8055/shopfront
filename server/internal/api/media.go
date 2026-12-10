@@ -1,0 +1,115 @@
+package api
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+
+	"github.com/shaurya-8055/shopfront/server/internal/store"
+)
+
+const maxMedia = 2 << 20
+
+func mediaPath(dir, sha string) string { return filepath.Join(dir, sha+".webp") }
+
+func tooLarge(w http.ResponseWriter) {
+	writeError(w, http.StatusRequestEntityTooLarge, "too_large", "Image files can be at most 2 MB.", nil)
+}
+
+// putMedia stores a WebP under its SHA-256. The body goes to a temp file while it is hashed and is renamed
+// into place only once it checks out; the deferred Remove clears the temp file on every other path.
+func (a *app) putMedia(w http.ResponseWriter, r *http.Request) {
+	sha := r.PathValue("sha")
+	if !store.ShaRE.MatchString(sha) {
+		invalid(w, "sha", "The hash in the URL must be 64 lowercase hex characters.")
+		return
+	}
+	if r.ContentLength > maxMedia {
+		tooLarge(w)
+		return
+	}
+	dir := a.d.Config.MediaDir
+	f, err := os.CreateTemp(dir, "*.tmp")
+	if err != nil {
+		storeErr(w, err)
+		return
+	}
+	defer os.Remove(f.Name()) // no-op after a successful rename
+	defer f.Close()
+
+	h := sha256.New()
+	n, err := io.Copy(io.MultiWriter(f, h), http.MaxBytesReader(w, r.Body, maxMedia))
+	var tl *http.MaxBytesError
+	switch {
+	case errors.As(err, &tl):
+		tooLarge(w)
+		return
+	case err != nil:
+		invalid(w, "", "Upload incomplete.")
+		return
+	}
+	var head [12]byte
+	if _, err := f.ReadAt(head[:], 0); err != nil || string(head[:4]) != "RIFF" || string(head[8:]) != "WEBP" {
+		invalid(w, "", "Not a WebP image.")
+		return
+	}
+	if hex.EncodeToString(h.Sum(nil)) != sha {
+		writeError(w, http.StatusUnprocessableEntity, "hash_mismatch", "The file's SHA-256 does not match the hash in the URL.", nil)
+		return
+	}
+	final := mediaPath(dir, sha)
+	if _, err := os.Stat(final); err == nil {
+		writeJSON(w, http.StatusOK, map[string]any{"sha": sha, "size": n})
+		return
+	}
+	// 0644: CreateTemp makes 0600, and the web server that serves these files runs as another user.
+	if err := errors.Join(f.Sync(), f.Close(), os.Chmod(f.Name(), 0o644), os.Rename(f.Name(), final)); err != nil {
+		storeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"sha": sha, "size": n})
+}
+
+var photoKeys = []string{"position", "sha_thumb", "sha_medium", "sha_full", "width", "height"}
+
+func (a *app) addPhoto(w http.ResponseWriter, r *http.Request) {
+	p, _, good := decodeBody[store.Photo](w, r, append([]string{"id"}, photoKeys...)...)
+	if !good {
+		return
+	}
+	p.ProductID = r.PathValue("id")
+	// Shape errors win over file checks, so a malformed hash is not reported as a missing upload.
+	if err := store.ValidatePhoto(p); err != nil {
+		storeErr(w, err)
+		return
+	}
+	for _, f := range []struct{ name, sha string }{{"sha_thumb", p.ShaThumb}, {"sha_medium", p.ShaMedium}, {"sha_full", p.ShaFull}} {
+		if _, err := os.Stat(mediaPath(a.d.Config.MediaDir, f.sha)); err != nil {
+			invalid(w, f.name, "upload media first")
+			return
+		}
+	}
+	out, err := a.d.Store.AddPhoto(r.Context(), actorFrom(r), p)
+	created(w, out, err)
+}
+
+func (a *app) patchPhoto(w http.ResponseWriter, r *http.Request) {
+	p, _, good := decodeBody[store.PhotoPatch](w, r, "position")
+	if !good {
+		return
+	}
+	out, err := a.d.Store.PatchPhoto(r.Context(), actorFrom(r), r.PathValue("id"), p)
+	ok(w, out, err)
+}
+
+func (a *app) deletePhoto(w http.ResponseWriter, r *http.Request) {
+	if err := a.d.Store.DeletePhoto(r.Context(), actorFrom(r), r.PathValue("id")); err != nil {
+		storeErr(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

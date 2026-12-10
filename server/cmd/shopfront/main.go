@@ -25,6 +25,11 @@ func main() {
 	}
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 
+	if err := os.MkdirAll(cfg.MediaDir, 0o755); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+
 	st, err := store.Open(cfg.DBPath)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

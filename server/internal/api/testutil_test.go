@@ -29,16 +29,23 @@ func (f *fakeVerifier) Verify(context.Context, string) (auth.Identity, error) { 
 
 // newTestServerAt lets a test move the clock by writing to *now.
 func newTestServerAt(t *testing.T, now *time.Time) (*httptest.Server, *store.Store, *fakeVerifier) {
+	srv, st, fv, _ := newTestServerMedia(t, now)
+	return srv, st, fv
+}
+
+// newTestServerMedia also returns the server's (temporary) MEDIA_DIR.
+func newTestServerMedia(t *testing.T, now *time.Time) (*httptest.Server, *store.Store, *fakeVerifier, string) {
 	t.Helper()
 	st := store.OpenTest(t)
+	dir := t.TempDir()
 	fv := &fakeVerifier{}
 	h := New(Deps{
 		Store: st, Verifier: fv, Now: func() time.Time { return *now },
-		Config: config.Config{AdminEmail: testAdminEmail},
+		Config: config.Config{AdminEmail: testAdminEmail, MediaDir: dir},
 	})
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
-	return srv, st, fv
+	return srv, st, fv, dir
 }
 
 func newTestServer(t *testing.T) (*httptest.Server, *store.Store, *fakeVerifier) {
