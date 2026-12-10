@@ -105,8 +105,8 @@ func (a *app) patchUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	if status == "DISABLED" && id == actorFrom(r).ID {
-		writeError(w, 422, "validation", "You can't disable your own account.", nil)
+	if id == actorFrom(r).ID && ((status != "" && status != "ACTIVE") || (role != "" && role != "ADMIN")) {
+		writeError(w, 422, "validation", "You can't disable or demote your own account.", nil)
 		return
 	}
 	u, err := a.d.Store.SetUser(r.Context(), id, status, role)

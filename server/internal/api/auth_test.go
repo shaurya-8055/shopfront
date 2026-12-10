@@ -81,9 +81,11 @@ func TestAdminCannotDisableSelf(t *testing.T) {
 	srv, st, fv := newTestServer(t)
 	tok := asAdmin(t, srv, fv)
 	users, _ := st.ListUsers(context.Background())
-	code, body := do(t, srv, "PATCH", "/api/v1/users/"+users[0].ID, tok, `{"status":"DISABLED"}`)
-	if code != 422 || errCode(body) != "validation" {
-		t.Fatalf("%d %v", code, body)
+	for _, patch := range []string{`{"status":"DISABLED"}`, `{"status":"PENDING"}`, `{"role":"OWNER"}`} {
+		code, body := do(t, srv, "PATCH", "/api/v1/users/"+users[0].ID, tok, patch)
+		if code != 422 || errCode(body) != "validation" {
+			t.Fatalf("%s: %d %v", patch, code, body)
+		}
 	}
 }
 
