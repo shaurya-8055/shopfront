@@ -60,7 +60,7 @@ class PhotoPipelineTest {
     private suspend fun metrics(s: PhotoPipeline.Session, expectIfRan: Int) =
         db.miscDao().cutoutMetrics().also { assertEquals(if (s.modelUnavailable) 0 else expectIfRan, it.size) }
 
-    @Test fun mugProducesThreeValidWebpFiles() = runBlocking {
+    @Test fun mugProducesThreeValidWebpFiles(): Unit = runBlocking {
         val s = pipeline.start(mug())
         val shot = pipeline.render(s)
         assertValid(shot) // holds on the cutout path and on the centre-crop fallback
@@ -68,7 +68,7 @@ class PhotoPipelineTest {
         if (!s.modelUnavailable) { assertEquals(shot.failed, rows[0].failed); assertFalse(rows[0].touchedUp) }
     }
 
-    @Test fun mugIsCutOutWhenModelAvailable() = runBlocking {
+    @Test fun mugIsCutOutWhenModelAvailable(): Unit = runBlocking {
         val r = runCatching { Cutout.run(mug()) }
         assumeTrue("ML Kit subject segmentation model unavailable: ${r.exceptionOrNull()}", r.isSuccess)
         val shot = pipeline.process(mug())
@@ -76,7 +76,7 @@ class PhotoPipelineTest {
         assertValid(shot)
     }
 
-    @Test fun blankGreyFailsAndIsCentreCropped() = runBlocking {
+    @Test fun blankGreyFailsAndIsCentreCropped(): Unit = runBlocking {
         val grey = Bitmap.createBitmap(800, 600, Bitmap.Config.ARGB_8888).also { it.eraseColor(Color.rgb(128, 128, 128)) }
         val s = pipeline.start(grey)
         val shot = pipeline.render(s)
@@ -88,7 +88,7 @@ class PhotoPipelineTest {
         metrics(s, 1).forEach { assertTrue(it.failed) }
     }
 
-    @Test fun touchUpRerendersAndMarksMetric() = runBlocking {
+    @Test fun touchUpRerendersAndMarksMetric(): Unit = runBlocking {
         val s = pipeline.start(mug())
         val first = pipeline.render(s)
         val edited = s.mask.copyOf().also { java.util.Arrays.fill(it, 0, it.size / 4, 0) }

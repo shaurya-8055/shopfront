@@ -98,7 +98,7 @@ class ChangeApplierTest {
             productId = entityId, payload = "{}", attempts = 0, createdAt = 0))
     }
 
-    @Test fun threePagesAllApplied() = runBlocking {
+    @Test fun threePagesAllApplied(): Unit = runBlocking {
         feed.pages[0] = page(row(cat("c1", 1)), row(prod("p1", 2)), next = 2, more = true)
         feed.pages[2] = page(row(photo("ph1", 3)), row(prod("p2", 4)), next = 4, more = true)
         feed.pages[4] = page(row(prod("p3", 5)), row(prod("p4", 6)), next = 6)
@@ -112,14 +112,14 @@ class ChangeApplierTest {
         assertEquals(1_000L, db.miscDao().syncState()!!.lastSuccessAt)
     }
 
-    @Test fun tombstoneRemovesProduct() = runBlocking {
+    @Test fun tombstoneRemovesProduct(): Unit = runBlocking {
         feed.pages[0] = page(row(prod("p1", 1)), next = 1)
         feed.pages[1] = page(row(prod("p1", 2, deleted = true)), next = 2)
         sync.pullAll(); assertNotNull(name("p1"))
         sync.pullAll(); assertNull(name("p1"))
     }
 
-    @Test fun pendingOpKeepsLocalNameThenServerWinsAfterDrain() = runBlocking {
+    @Test fun pendingOpKeepsLocalNameThenServerWinsAfterDrain(): Unit = runBlocking {
         feed.pages[0] = page(row(prod("p1", 1, "Old")), next = 1)
         sync.pullAll()
         pendingOp("p1")
@@ -136,7 +136,7 @@ class ChangeApplierTest {
         assertTrue(db.miscDao().deferredFor(listOf("p1")).isEmpty())
     }
 
-    @Test fun olderDeferredRowNeverOverwritesNewerLocal() = runBlocking {
+    @Test fun olderDeferredRowNeverOverwritesNewerLocal(): Unit = runBlocking {
         feed.pages[0] = page(row(prod("p1", 1, "v1")), next = 1)
         sync.pullAll()
         pendingOp("p1")
@@ -153,7 +153,7 @@ class ChangeApplierTest {
         assertTrue(db.miscDao().deferredFor(listOf("p1")).isEmpty())
     }
 
-    @Test fun failureOnPage2KeepsPage1AndItsCursor() = runBlocking {
+    @Test fun failureOnPage2KeepsPage1AndItsCursor(): Unit = runBlocking {
         feed.pages[0] = page(row(prod("p1", 1)), next = 1, more = true)
         feed.pages[1] = Http(500)
         assertEquals(PullOutcome.Failed, sync.pullAll())
@@ -162,7 +162,7 @@ class ChangeApplierTest {
         assertNull(db.miscDao().syncState()!!.lastSuccessAt)
     }
 
-    @Test fun unauthorizedOnPage2StopsAndBlocks() = runBlocking {
+    @Test fun unauthorizedOnPage2StopsAndBlocks(): Unit = runBlocking {
         feed.pages[0] = page(row(prod("p1", 1)), next = 1, more = true)
         feed.pages[1] = Http(401)
         assertEquals(PullOutcome.Unauthorized, sync.pullAll())
@@ -177,13 +177,13 @@ class ChangeApplierTest {
         assertEquals(PullOutcome.Ok(1), sync.pullAll())
     }
 
-    @Test fun pendingApproval403IsUnauthorizedAndBlocks() = runBlocking {
+    @Test fun pendingApproval403IsUnauthorizedAndBlocks(): Unit = runBlocking {
         feed.pages[0] = Http(403, "pending_approval")
         assertEquals(PullOutcome.Unauthorized, sync.pullAll())
         assertTrue(block.isBlocked())
     }
 
-    @Test fun otherErrorsAreFailedAndDoNotBlock() = runBlocking {
+    @Test fun otherErrorsAreFailedAndDoNotBlock(): Unit = runBlocking {
         feed.pages[0] = Http(403, "x") // not an auth 403
         assertEquals(PullOutcome.Failed, sync.pullAll())
         feed.pages[0] = Http(429)
@@ -193,12 +193,12 @@ class ChangeApplierTest {
         assertTrue(!block.isBlocked())
     }
 
-    @Test fun networkErrorIsFailed() = runBlocking {
+    @Test fun networkErrorIsFailed(): Unit = runBlocking {
         feed.pages[0] = IOException("offline")
         assertEquals(PullOutcome.Failed, sync.pullAll())
     }
 
-    @Test fun applyingTheSamePageTwiceIsHarmless() = runBlocking {
+    @Test fun applyingTheSamePageTwiceIsHarmless(): Unit = runBlocking {
         val applier = ChangeApplier(db)
         val p = page(row(cat("c1", 1)), row(prod("p1", 2)), row(photo("ph1", 3)), next = 3)
         assertEquals(3, applier.apply(p))
@@ -208,7 +208,7 @@ class ChangeApplierTest {
         assertEquals(1, db.catalogDao().allPhotoShas().size)
     }
 
-    @Test fun deferredTombstoneRemovesProductAfterDrain() = runBlocking {
+    @Test fun deferredTombstoneRemovesProductAfterDrain(): Unit = runBlocking {
         feed.pages[0] = page(row(prod("p1", 1)), next = 1)
         sync.pullAll()
         pendingOp("p1")
@@ -221,7 +221,7 @@ class ChangeApplierTest {
         assertNull(name("p1"))
     }
 
-    @Test fun unknownKindAndMalformedRowsAreSkipped() = runBlocking {
+    @Test fun unknownKindAndMalformedRowsAreSkipped(): Unit = runBlocking {
         val widget = ChangeRow("widget", 1, JsonObject(mapOf("id" to JsonPrimitive("w"))))
         val broken = ChangeRow("product", 2, JsonObject(mapOf("id" to JsonPrimitive("bad"))))
         feed.pages[0] = page(widget, broken, row(prod("p1", 3)), next = 3)
@@ -230,7 +230,7 @@ class ChangeApplierTest {
         assertEquals(3L, cursor)
     }
 
-    @Test fun noCredentialsMeansNoCall() = runBlocking {
+    @Test fun noCredentialsMeansNoCall(): Unit = runBlocking {
         val s = PullSync(feed, ChangeApplier(db), db.miscDao(), block, { false })
         assertEquals(PullOutcome.Unauthorized, s.pullAll())
         assertEquals(0, feed.calls)

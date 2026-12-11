@@ -54,7 +54,7 @@ class RoomOutboxStoreTest {
 
     private fun create(id: String) = CreateProduct(CreateProductBody(id, "c", "x", 100, barcode = "1234"))
 
-    @Test fun finishUpsertsTheServerRowOnlyWhenNothingElseIsPendingForIt() = runBlocking {
+    @Test fun finishUpsertsTheServerRowOnlyWhenNothingElseIsPendingForIt(): Unit = runBlocking {
         db.catalogDao().upsertProducts(listOf(product("P", 100)))
         store.insert(PatchProduct("P", JsonObject(emptyMap())).toEntry("op1", 0, "A"))
         store.insert(PatchProduct("P", JsonObject(emptyMap())).toEntry("op2", 0, "A"))
@@ -65,7 +65,7 @@ class RoomOutboxStoreTest {
         assertEquals(777L, db.catalogDao().productById("P")!!.pricePaise)
     }
 
-    @Test fun actorColumnRoundTripsAndForeignEntriesAreCounted() = runBlocking {
+    @Test fun actorColumnRoundTripsAndForeignEntriesAreCounted(): Unit = runBlocking {
         store.insert(create("P").toEntry("mine", 0, "A"))
         store.insert(create("Q").toEntry("theirs", 0, "B"))
         store.insert(create("R").toEntry("unknown", 0, null))
@@ -75,7 +75,7 @@ class RoomOutboxStoreTest {
         assertEquals(2, repo.foreignActorCount())
     }
 
-    @Test fun reissueKeepsTheNewOpAheadOfTransitiveWaiters() = runBlocking {
+    @Test fun reissueKeepsTheNewOpAheadOfTransitiveWaiters(): Unit = runBlocking {
         val cat = CreateCategory(CreateCategoryBody("C", "x", "TILES")).toEntry("cat", 0, "A")
         store.insert(cat)
         store.insert(create("P").toEntry("prod", 0, "A"))
@@ -87,7 +87,7 @@ class RoomOutboxStoreTest {
         assertNull(store.attention("cat"))
     }
 
-    @Test fun discardingARefusedCreateDeletesTheRowItsPhotosItsOpsAndUnreferencedFiles() = runBlocking {
+    @Test fun discardingARefusedCreateDeletesTheRowItsPhotosItsOpsAndUnreferencedFiles(): Unit = runBlocking {
         val file = File(dir, "shaX.webp").apply { writeText("x") }
         val kept = File(dir, "shaKeep.webp").apply { writeText("x") }
         db.catalogDao().upsertProducts(listOf(product("P")))
@@ -109,7 +109,7 @@ class RoomOutboxStoreTest {
         kept.delete()
     }
 
-    @Test fun discardingAFailedUploadDropsItsPhotoAndSiblingOps() = runBlocking {
+    @Test fun discardingAFailedUploadDropsItsPhotoAndSiblingOps(): Unit = runBlocking {
         val f = File(dir, "s1.webp").apply { writeText("x") }
         db.catalogDao().upsertPhotos(listOf(photo("ph", "P", "s1")))
         val up = UploadMedia("s1", f.path, "P").toEntry("up", 0, "A")
@@ -122,7 +122,7 @@ class RoomOutboxStoreTest {
         assertFalse(f.exists())
     }
 
-    @Test fun discardForeignDropsOnlyOtherActorsCreatesAndKeepsMine() = runBlocking {
+    @Test fun discardForeignDropsOnlyOtherActorsCreatesAndKeepsMine(): Unit = runBlocking {
         db.catalogDao().upsertProducts(listOf(product("PB"), product("PA")))
         store.insert(create("PB").toEntry("b", 0, "B"))
         store.insert(create("PA").toEntry("a", 0, "A"))
