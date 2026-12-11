@@ -1,0 +1,198 @@
+package com.shaurya.shopfront.data.db
+
+import androidx.paging.PagingSource
+import androidx.room.Room
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class CatalogDaoTest {
+    private lateinit var db: AppDatabase
+    private lateinit var dao: CatalogDao
+    private lateinit var outbox: OutboxDao
+    private lateinit var misc: MiscDao
+
+    @Before fun setUp() {
+        db = Room.inMemoryDatabaseBuilder(
+            InstrumentationRegistry.getInstrumentation().targetContext, AppDatabase::class.java,
+        ).build()
+        dao = db.catalogDao(); outbox = db.outboxDao(); misc = db.miscDao()
+    }
+
+    @After fun tearDown() = db.close()
+
+    private fun cat(id: String = "c1", hidden: Boolean = false, deleted: Boolean = false) = CategoryEntity(
+        id = id, nameEn = "Cat $id", nameHi = null, sortOrder = 0, displayStyle = "TILES",
+        isHidden = hidden, seq = 1, deleted = deleted, updatedAt = "t", updatedBy = null, updatedByName = null,
+    )
+
+    private fun prod(
+        id: String, en: String, hi: String? = null, aliases: String? = null, cat: String = "c1",
+        hidden: Boolean = false, deleted: Boolean = false, featured: Boolean = false, barcode: String? = null,
+    ) = ProductEntity(
+        id = id, categoryId = cat, nameEn = en, nameHi = hi, searchAliases = aliases, pricePaise = 1000,
+        unit = "PIECE", packSize = null, mrpPaise = null, barcode = barcode, stockQty = null,
+        isFeatured = featured, isHidden = hidden, seq = 1, deleted = deleted, updatedAt = "t",
+        updatedBy = null, updatedByName = null,
+    )
+
+    private fun photo(id: String, pid: String, pos: Int = 0, deleted: Boolean = false) = PhotoEntity(
+        id = id, productId = pid, position = pos, shaThumb = "t$id", shaMedium = "m$id", shaFull = "f$id",
+        width = 1, height = 1, createdAt = "t", seq = 1, deleted = deleted, updatedAt = "t", updatedBy = null,
+    )
+
+    private suspend fun names(q: String, hidden: Boolean = false) =
+        dao.search(FtsQuery.from(q)!!, hidden).first().map { it.product.id }
+
+    @Test fun hindiSearch() = runBlocking {
+        dao.upsertCategories(listOf(cat()))
+        dao.upsertProducts(listOf(prod("p1", "Blue pen", hi = "नीला पेन"), prod("p2", "Notebook")))
+        assertEquals(listOf("p1"), names("नीला"))
+        assertEquals(listOf("p1"), names("पेन"))
+    }
+
+    @Test fun partialEnglishWord() = runBlocking {
+        dao.upsertCategories(listOf(cat()))
+        dao.upsertProducts(listOf(prod("p1", "Gel pen"), prod("p2", "Notebook")))
+        assertEquals(listOf("p1"), names("gel"))
+    }
+
+    @Test fun aliasFindsProduct() = runBlocking {
+        dao.upsertCategories(listOf(cat()))
+        dao.upsertProducts(listOf(prod("p1", "Notebook", aliases = "copy kapi")))
+        assertEquals(listOf("p1"), names("copy"))
+    }
+
+    @Test fun searchFollowsUpdatesAndSurvivesOddInput() = runBlocking {
+        dao.upsertCategories(listOf(cat()))
+        dao.upsertProducts(listOf(prod("p1", "Gel pen")))
+        dao.upsertProducts(listOf(prod("p1", "Marker")))
+        assertTrue(names("gel").isEmpty())
+        assertEquals(listOf("p1"), names("mark"))
+        assertEquals(listOf("p1"), names("\"mark*\" ("))
+    }
+
+    @Test fun hiddenExcludedFromDisplayQueries() = runBlocking {
+        dao.upsertCategories(listOf(cat("c1"), cat("ch", hidden = true), cat("cd", deleted = true)))
+        dao.upsertProducts(listOf(
+            prod("shown", "Pen alpha"),
+            prod("own", "Pen beta", hidden = true),
+            prod("incat", "Pen gamma", cat = "ch"),
+            prod("indel", "Pen delta", cat = "cd"),
+            prod("nocat", "Pen eps", cat = "missing"),
+        ))
+        assertEquals(listOf("shown"), names("pen"))
+        assertEquals(5, names("pen", hidden = true).size)
+        assertEquals(listOf("c1"), dao.categories(false).first().map { it.id })
+        assertEquals(setOf("c1", "ch"), dao.categories(true).first().map { it.id }.toSet())
+    }
+
+    @Test fun tombstoneRemovesFromEveryQuery() = runBlocking {
+        dao.upsertCategories(listOf(cat()))
+        dao.upsertProducts(listOf(prod("p1", "Gel pen", featured = true, barcode = "12345")))
+        dao.upsertPhotos(listOf(photo("ph1", "p1")))
+        dao.upsertProducts(listOf(prod("p1", "Gel pen", featured = true, barcode = "12345", deleted = true)))
+        assertTrue(names("gel", hidden = true).isEmpty())
+        assertTrue(dao.featured().first().isEmpty())
+        assertNull(dao.product("p1").first())
+        assertNull(dao.byBarcode("12345"))
+        assertTrue(dao.allPhotoShas().isEmpty())
+        assertEquals(0, (load(null, true) as PagingSource.LoadResult.Page).data.size)
+        dao.upsertCategories(listOf(cat(deleted = true)))
+        assertTrue(dao.categories(true).first().isEmpty())
+    }
+
+    @Test fun photosOfDeletedProductsAndDeletedPhotosAreLeftOut() = runBlocking {
+        dao.upsertCategories(listOf(cat()))
+        dao.upsertProducts(listOf(prod("live", "Live"), prod("dead", "Dead", deleted = true)))
+        dao.upsertPhotos(listOf(
+            photo("a", "live", 0), photo("b", "live", 1, deleted = true), photo("c", "dead", 0),
+        ))
+        assertEquals(listOf("ta"), dao.allPhotoShas().map { it.shaThumb })
+        val withPhotos = dao.product("live").first()
+        assertEquals(listOf("a"), withPhotos!!.photos.map { it.id })
+        val cover = dao.search("live*", false).first().single()
+        assertEquals("ta", cover.coverThumb)
+    }
+
+    @Test fun productWithoutCoverHasNullCover() = runBlocking {
+        dao.upsertCategories(listOf(cat()))
+        dao.upsertProducts(listOf(prod("p1", "Pen")))
+        assertNull(dao.search("pen*", false).first().single().coverThumb)
+        assertNotNull(dao.product("p1").first())
+    }
+
+    private suspend fun load(cat: String?, hidden: Boolean, size: Int = 2000) =
+        dao.pagingProducts(cat, hidden).load(PagingSource.LoadParams.Refresh(null, size, false))
+
+    @Test fun pagingReturns1000InNameOrder() = runBlocking {
+        dao.upsertCategories(listOf(cat()))
+        dao.upsertProducts((0 until 1000).shuffled().map { prod("p$it", "Item %04d".format(it)) })
+        val page = load(null, false) as PagingSource.LoadResult.Page
+        assertEquals(1000, page.data.size)
+        assertEquals((0 until 1000).map { "Item %04d".format(it) }, page.data.map { it.product.nameEn })
+        val filtered = load("nope", false) as PagingSource.LoadResult.Page
+        assertTrue(filtered.data.isEmpty())
+    }
+
+    @Test fun outboxOrderAndPendingIds() = runBlocking {
+        fun op(id: String, entity: String, product: String?) = OutboxEntity(
+            opId = id, type = "T", entityId = entity, productId = product, payload = "{}", attempts = 0, createdAt = 1,
+        )
+        outbox.insert(op("o1", "e1", null)); outbox.insert(op("o2", "ph1", "p1")); outbox.insert(op("o3", "e1", null))
+        assertEquals(listOf("o1", "o2", "o3"), outbox.pending().map { it.opId })
+        assertEquals(setOf("e1", "ph1", "p1"), outbox.pendingEntityIds())
+        outbox.bumpAttempts("o1")
+        assertEquals(1, outbox.pending().first().attempts)
+        outbox.delete("o1")
+        assertEquals(listOf("o2", "o3"), outbox.pending().map { it.opId })
+    }
+
+    @Test fun attention() = runBlocking {
+        outbox.insertAttention(AttentionEntity("o1", "T", "p1", "bad", "{}", 1))
+        outbox.insertAttention(AttentionEntity("o2", "T", null, "bad", "{}", 2))
+        assertEquals(2, outbox.attention().first().size)
+        assertEquals(setOf("p1"), outbox.attentionProductIds())
+        outbox.deleteAttention("o1")
+        assertEquals(1, outbox.attention().first().size)
+    }
+
+    @Test fun deferredKeepsHigherSeq() = runBlocking {
+        misc.upsertDeferred(DeferredChangeEntity("product", "p1", 5, "five"))
+        misc.upsertDeferred(DeferredChangeEntity("product", "p1", 3, "three"))
+        assertEquals("five", misc.deferredFor(listOf("p1")).single().json)
+        misc.upsertDeferred(DeferredChangeEntity("product", "p1", 9, "nine"))
+        assertEquals("nine", misc.deferredFor(listOf("p1")).single().json)
+        misc.deleteDeferred("product", "p1")
+        assertTrue(misc.deferredFor(listOf("p1")).isEmpty())
+    }
+
+    @Test fun tapBatchBulkHistoryAndSyncState() = runBlocking {
+        misc.insertTapBatch(TapBatchEntity("k1", "[]", 1))
+        assertEquals(listOf("k1"), misc.allTapBatches().map { it.batchKey })
+        misc.deleteTapBatch("k1")
+        assertTrue(misc.allTapBatches().isEmpty())
+
+        misc.insertBulk(BulkHistoryEntity("b1", "c1", "Cat", "+5%", 100))
+        misc.insertBulk(BulkHistoryEntity("b2", "c1", "Cat", "-5%", 10))
+        assertEquals(listOf("b1"), misc.recentBulks(50).first().map { it.bulkId })
+        misc.deleteBulk("b1")
+        assertTrue(misc.recentBulks(0).first().none { it.bulkId == "b1" })
+
+        assertNull(misc.syncState())
+        misc.setSyncState(SyncStateEntity(0, 42, null))
+        assertEquals(42L, misc.syncState()!!.cursor)
+
+        misc.addTap("p1", "2026-12-10", 2); misc.addTap("p1", "2026-12-10", 3)
+        assertEquals(5, misc.tapCounts().single().count)
+        misc.insertCutout(CutoutMetricEntity(millis = 900, touchedUp = false, failed = false, at = 1))
+        assertEquals(900L, misc.cutoutMetrics().single().millis)
+    }
+}

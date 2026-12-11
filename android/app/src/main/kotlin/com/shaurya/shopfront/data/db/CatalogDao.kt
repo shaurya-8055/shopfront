@@ -1,0 +1,60 @@
+package com.shaurya.shopfront.data.db
+
+import androidx.paging.PagingSource
+import androidx.room.Dao
+import androidx.room.Query
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+
+// Display rule (includeHidden = false): hide the product if it, or its category, is hidden,
+// deleted or missing. Photos count only if they and their product are live (C8).
+private const val VISIBLE = "p.deleted = 0 AND (:includeHidden = 1 OR (p.is_hidden = 0 AND EXISTS " +
+    "(SELECT 1 FROM category c WHERE c.id = p.category_id AND c.deleted = 0 AND c.is_hidden = 0)))"
+private const val COVER = "p.*, ph.sha_thumb AS cover_thumb, ph.sha_medium AS cover_medium FROM product p " +
+    "LEFT JOIN photo ph ON ph.product_id = p.id AND ph.position = 0 AND ph.deleted = 0"
+
+@Dao
+abstract class CatalogDao {
+    @Upsert abstract suspend fun upsertCategories(rows: List<CategoryEntity>)
+    @Upsert abstract suspend fun upsertProducts(rows: List<ProductEntity>)
+    @Upsert abstract suspend fun upsertPhotos(rows: List<PhotoEntity>)
+
+    @Query("DELETE FROM product WHERE id IN (:ids)") abstract suspend fun deleteProducts(ids: List<String>)
+    @Query("DELETE FROM category WHERE id IN (:ids)") abstract suspend fun deleteCategories(ids: List<String>)
+    @Query("DELETE FROM photo WHERE id IN (:ids)") abstract suspend fun deletePhotos(ids: List<String>)
+
+    @Query("SELECT $COVER WHERE $VISIBLE AND (:categoryId IS NULL OR p.category_id = :categoryId) " +
+        "ORDER BY p.name_en COLLATE NOCASE, p.id")
+    abstract fun pagingProducts(categoryId: String?, includeHidden: Boolean): PagingSource<Int, ProductWithCover>
+
+    @Query("SELECT $COVER JOIN product_fts f ON f.rowid = p.rowid WHERE product_fts MATCH :ftsQuery AND $VISIBLE " +
+        "ORDER BY p.name_en COLLATE NOCASE, p.id")
+    abstract fun search(ftsQuery: String, includeHidden: Boolean): Flow<List<ProductWithCover>>
+
+    @Query("SELECT * FROM product WHERE id = :id AND deleted = 0")
+    protected abstract fun liveProduct(id: String): Flow<ProductEntity?>
+
+    @Query("SELECT ph.* FROM photo ph JOIN product p ON p.id = ph.product_id AND p.deleted = 0 " +
+        "WHERE ph.product_id = :id AND ph.deleted = 0 ORDER BY ph.position")
+    protected abstract fun livePhotos(id: String): Flow<List<PhotoEntity>>
+
+    fun product(id: String): Flow<ProductWithPhotos?> =
+        combine(liveProduct(id), livePhotos(id)) { p, photos -> p?.let { ProductWithPhotos(it, photos) } }
+
+    @Query("SELECT * FROM product WHERE barcode = :code AND deleted = 0 LIMIT 1")
+    abstract suspend fun byBarcode(code: String): ProductEntity?
+
+    @Query("SELECT * FROM category WHERE deleted = 0 AND (:includeHidden = 1 OR is_hidden = 0) " +
+        "ORDER BY sort_order, name_en COLLATE NOCASE")
+    abstract fun categories(includeHidden: Boolean): Flow<List<CategoryEntity>>
+
+    @Query("SELECT $COVER WHERE $VISIBLE AND p.is_featured = 1 ORDER BY p.name_en COLLATE NOCASE, p.id")
+    protected abstract fun featured(includeHidden: Boolean): Flow<List<ProductWithCover>>
+
+    fun featured(): Flow<List<ProductWithCover>> = featured(false)
+
+    @Query("SELECT ph.sha_thumb, ph.sha_medium FROM photo ph JOIN product p ON p.id = ph.product_id " +
+        "WHERE ph.deleted = 0 AND p.deleted = 0")
+    abstract suspend fun allPhotoShas(): List<PhotoShas>
+}
