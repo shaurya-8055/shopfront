@@ -26,7 +26,7 @@ object AppLocale {
 
     fun wrap(base: Context): Context {
         val lang = base.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null) ?: return base
-        val cfg = Configuration(base.resources.configuration).apply { setLocale(Locale(lang)) }
+        val cfg = Configuration(base.resources.configuration).apply { setLocale(Locale.forLanguageTag(lang)) }
         return base.createConfigurationContext(cfg)
     }
 

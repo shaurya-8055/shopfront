@@ -1,5 +1,6 @@
 package com.shaurya.shopfront.display
 
+import android.os.SystemClock
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,6 +75,7 @@ fun DisplayGraph(sync: DisplaySyncViewModel = hiltViewModel(), vm: DisplayViewMo
             FirstSync.Done -> DisplayNav(
                 vm = vm,
                 now = System::currentTimeMillis,
+                elapsed = SystemClock::elapsedRealtime,
                 onToggleLanguage = { activity?.let(AppLocale::toggle) },
                 disconnected = blocked,
                 // TODO(Task 12): onScan = { open the barcode scan screen }

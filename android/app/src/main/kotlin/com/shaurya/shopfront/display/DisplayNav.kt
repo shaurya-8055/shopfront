@@ -27,12 +27,14 @@ private class Loaded(val item: ProductWithPhotos?)
 fun DisplayNav(
     vm: DisplayViewModel,
     now: () -> Long,
+    /** Monotonic clock for the idle timer (wall-clock changes must not trigger a slideshow). Tests pass the same fake. */
+    elapsed: () -> Long = now,
     onToggleLanguage: () -> Unit,
     disconnected: Boolean = false,
     onScan: (() -> Unit)? = null,
 ) {
     val hindi = isHindi()
-    val timer = remember { IdleTimer(now) }
+    val timer = remember { IdleTimer(elapsed) }
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     var nowMs by remember { mutableLongStateOf(now()) }
     var idle by remember { mutableStateOf(IdleState.Active) }
