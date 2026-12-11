@@ -9,6 +9,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.shaurya.shopfront.data.Creds
+import kotlinx.coroutines.flow.StateFlow
 import com.shaurya.shopfront.owner.admin.AdminGateViewModel
 import com.shaurya.shopfront.owner.admin.AdminHome
 import com.shaurya.shopfront.owner.admin.BulkPriceScreen
@@ -73,9 +75,9 @@ fun OwnerNav(
     editVm: @Composable (String) -> ProductEditViewModel = { hiltViewModel(key = it) },
     categoryVm: @Composable (String) -> CategoryEditViewModel = { hiltViewModel(key = it) },
     historyVm: @Composable () -> PriceHistoryViewModel = { hiltViewModel() },
-    gateVm: AdminGateViewModel = hiltViewModel(),
+    credsState: StateFlow<Creds?> = hiltViewModel<AdminGateViewModel>().state,
 ) {
-    val creds = gateVm.state.collectAsStateWithLifecycle().value
+    val creds = credsState.collectAsStateWithLifecycle().value
     val credsLoaded = creds != null // until then we cannot tell, so a restored admin route is neither shown nor popped
     val admin = isAdmin(creds)
     var stack by rememberSaveable { mutableStateOf(listOf(Route.Catalog.key)) }
