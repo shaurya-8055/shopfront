@@ -171,4 +171,5 @@
     <string name="scan_title">Scan to check price</string>
     <string name="scan_unknown">Ask at the counter / काउंटर पर पूछें</string>
     <string name="scan_close">Close</string>
+    <string name="scan_no_camera">Camera is off. Ask at the counter / काउंटर पर पूछें</string>
 </resources>

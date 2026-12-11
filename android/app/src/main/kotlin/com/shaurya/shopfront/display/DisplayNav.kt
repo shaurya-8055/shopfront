@@ -67,19 +67,17 @@ fun DisplayNav(
         HomeScreen(
             query, { vm.query.value = it }, categories, selected, { vm.category.value = it },
             featured, products, lastSuccess, nowMs, hindi, disconnected,
-            onOpen = { openId = it }, onToggleLanguage = onToggleLanguage, onScan = { scanning = true },
+            onOpen = { vm.recordTap(it); openId = it }, // count at the open, not in composition: recreation must not recount
+            onToggleLanguage = onToggleLanguage, onScan = { scanning = true },
         )
         openId?.let { id ->
             val loaded by remember(id) { vm.product(id).map { Loaded(it) } }.collectAsState(null)
             val l = loaded
-            if (l?.item != null) {
-                LaunchedEffect(id) { vm.recordTap(id) } // one tap per open
-                DetailScreen(l.item, hindi) { openId = null }
-            }
+            if (l?.item != null) DetailScreen(l.item, hindi) { openId = null }
             else if (l != null) LaunchedEffect(l) { openId = null } // deleted by a sync meanwhile
         }
         if (scanning) {
-            ScanScreen(vm::idForBarcode, onFound = { scanning = false; openId = it }, onClose = { scanning = false })
+            ScanScreen(vm::idForBarcode, onFound = { vm.recordTap(it); scanning = false; openId = it }, onClose = { scanning = false })
         }
         if (idle == IdleState.Slideshow) {
             val slides by vm.slideshow.collectAsState()

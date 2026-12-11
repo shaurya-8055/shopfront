@@ -26,4 +26,11 @@ class TapCounterTest {
         repeat(3) { c.record("p", ist("2026-12-10T10:00:00")) }
         assertEquals(3, s.counts["p" to "2026-12-10"])
     }
+
+    // The Detail screen being re-composed or recreated never calls record(); only the open callback does.
+    @Test fun one_open_counts_one_however_often_detail_is_shown(): Unit = runBlocking {
+        val s = FakeTapStore(); val c = TapCounter(s)
+        c.record("p", ist("2026-12-10T10:00:00")) // the open
+        assertEquals(1, s.counts["p" to "2026-12-10"])
+    }
 }

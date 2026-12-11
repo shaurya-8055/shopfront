@@ -50,15 +50,15 @@ class TapUploaderTest {
 
     @Test fun retryable_failures_keep_rows_and_same_key_byte_identical(): Unit = runBlocking {
         seed(1)
-        for (fail in listOf(ApiResult.Network(IOException()), http(500), http(429))) {
+        for (fail in listOf(ApiResult.Network(IOException()), http(500), http(429), http(408), http(425))) {
             replies += fail
             assertEquals(TapUploadResult.Retry, uploader().run())
         }
         store.addTap("late", "2026-12-09", 1) // a row that appears after the batch was frozen must not join it
         assertEquals(TapUploadResult.Done, uploader().run())
         val first = sent.first()
-        assertEquals(1, sent.take(4).map { it.first }.distinct().size)
-        assertTrue(sent.take(4).all { it.second == first.second })
+        assertEquals(1, sent.take(6).map { it.first }.distinct().size)
+        assertTrue(sent.take(6).all { it.second == first.second })
         assertEquals("k1", first.first)
         assertEquals("late", sent.last().second.counts.single().productId) // went out as its own batch, own key
         assertNotEquals("k1", sent.last().first)

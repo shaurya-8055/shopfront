@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.click
@@ -224,5 +225,22 @@ class DisplayFlowsTest {
         rule.waitUntil(10_000) { shown.get() }
         assertEquals("the image came over the network", 0, calls.get())
         dir.deleteRecursively()
+    }
+
+    // A tap is counted at the open, so recreating the activity (rotation, language toggle) with Detail showing must not recount.
+    @Test fun recreatingWithDetailOpenCountsTheTapOnce(): Unit = runBlocking {
+        seed()
+        val vm = DisplayViewModel(db.catalogDao(), db.miscDao(), TapCounter(RoomTapStore(db.miscDao())))
+        val restore = StateRestorationTester(rule)
+        restore.setContent { ShopfrontTheme { DisplayNav(vm, now = { clock }, onToggleLanguage = {}) } }
+        waitForText("Notebook")
+        rule.onNodeWithText("Notebook").performClick()
+        waitForTag("detail")
+        rule.waitUntil(10_000) { runBlocking { db.miscDao().tapCounts() }.isNotEmpty() }
+        restore.emulateSavedInstanceStateRestore()
+        waitForTag("detail") // openId was restored: Detail is showing again
+        rule.waitForIdle(); Thread.sleep(500) // give a wrongly re-run effect time to write
+        val rows = db.miscDao().tapCounts()
+        assertEquals(1, rows.size); assertEquals("p3", rows[0].productId); assertEquals(1, rows[0].count)
     }
 }

@@ -32,6 +32,8 @@ object KioskController {
             d.setLockTaskFeatures(a, DevicePolicyManager.LOCK_TASK_FEATURE_NONE)
             d.setStatusBarDisabled(a, true)
             d.setKeyguardDisabled(a, true)
+            // customers must never see a permission prompt on the scan screen
+            d.setPermissionGrantState(a, activity.packageName, android.Manifest.permission.CAMERA, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
             setAlias(activity, true)
             val home = IntentFilter(Intent.ACTION_MAIN).apply {
                 addCategory(Intent.CATEGORY_HOME)

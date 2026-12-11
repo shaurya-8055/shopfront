@@ -14,7 +14,6 @@ import com.shaurya.shopfront.core.Mode
 import com.shaurya.shopfront.core.ModeStore
 import com.shaurya.shopfront.core.Uuid7
 import com.shaurya.shopfront.data.CredentialStore
-import com.shaurya.shopfront.data.db.TapBatchEntity
 import com.shaurya.shopfront.data.net.Api
 import com.shaurya.shopfront.data.net.ApiJson
 import com.shaurya.shopfront.data.net.ApiResult
@@ -34,9 +33,9 @@ enum class TapUploadResult { Done, Retry, Unauthorized }
 
 /**
  * Uploads finished days (C1). Rows of past days are first frozen into a batch (rows + key, saved together, at most
- * [BATCH] rows, never empty); a batch is sent byte-identically under its own key until the server answers:
+ * [TAP_BATCH] rows, never empty); a batch is sent byte-identically under its own key until the server answers:
  *  - 2xx: delete the batch.
- *  - network, 5xx, 429: keep it, same key, try again next run.
+ *  - network, 5xx, 408, 425, 429: keep it, same key, try again next run.
  *  - 401: stop (auth lost). 403: stop, keep.
  *  - any other 4xx (the 422 the server stores and replays forever): terminal, drop the batch so later taps still upload.
  */
@@ -50,7 +49,7 @@ class TapUploader(
 ) {
     suspend fun run(): TapUploadResult {
         val t = now()
-        freeze(istDay(t), t.toEpochMilli())
+        store.freezePast(istDay(t), t.toEpochMilli(), newKey)
         for (b in store.batches().sortedBy { it.createdAt }) {
             val body = TapsBody(ApiJson.decodeFromString<List<TapCount>>(b.payload))
             when (val r = send(b.batchKey, body)) {
@@ -59,7 +58,7 @@ class TapUploader(
                 is ApiResult.Http -> when {
                     r.status == 401 -> { onAuthLost(); return TapUploadResult.Unauthorized }
                     r.status == 403 -> return TapUploadResult.Unauthorized
-                    r.status >= 500 || r.status == 429 -> return TapUploadResult.Retry
+                    r.status >= 500 || r.status in RETRYABLE -> return TapUploadResult.Retry
                     else -> { log("tap batch ${b.batchKey} refused ${r.status} ${r.error?.code}; dropped"); store.drop(b.batchKey) }
                 }
             }
@@ -67,14 +66,7 @@ class TapUploader(
         return TapUploadResult.Done
     }
 
-    private suspend fun freeze(today: String, nowMs: Long) {
-        for (chunk in store.pastRows(today).chunked(BATCH)) {
-            val payload = ApiJson.encodeToString(chunk.map { TapCount(it.productId, it.day, it.count) })
-            store.freeze(TapBatchEntity(newKey(), payload, nowMs), chunk)
-        }
-    }
-
-    companion object { const val BATCH = 500 }
+    private companion object { val RETRYABLE = setOf(408, 425, 429) } // never stored by the server as a final answer
 }
 
 /** Daily, display mode only. */

@@ -1,5 +1,11 @@
 package com.shaurya.shopfront.display
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
@@ -35,20 +41,27 @@ fun ScanScreen(lookup: suspend (String) -> String?, onFound: (String) -> Unit, o
     val found by rememberUpdatedState(onFound)
     val close by rememberUpdatedState(onClose)
     LaunchedEffect(Unit) { delay(CLOSE_MS); close() }
+    val context = LocalContext.current
+    var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
+    var asked by remember { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it; asked = true }
+    LaunchedEffect(Unit) { if (!granted) launcher.launch(Manifest.permission.CAMERA) }
 
     Surface(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize()) {
-            BarcodeScanView(
+            if (granted) BarcodeScanView(
                 onCode = { code ->
                     if (busy.compareAndSet(false, true)) scope.launch {
-                        val id = lookup(code)
-                        if (id != null) found(id) else { unknown = true; delay(UNKNOWN_MS); unknown = false; busy.set(false) }
+                        try {
+                            val id = lookup(code)
+                            if (id != null) found(id) else { unknown = true; delay(UNKNOWN_MS) }
+                        } finally { unknown = false; busy.set(false) } // a failed or cancelled lookup must not freeze scanning
                     }
                 },
                 front = true,
             )
             Text(
-                stringResource(if (unknown) R.string.scan_unknown else R.string.scan_title),
+                stringResource(if (!granted && asked) R.string.scan_no_camera else if (unknown) R.string.scan_unknown else R.string.scan_title),
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.align(Alignment.TopCenter).padding(24.dp),
             )

@@ -69,11 +69,13 @@ abstract class MiscDao {
     @Query("DELETE FROM tap_count WHERE product_id = :productId AND day = :day")
     protected abstract suspend fun deleteTapCount(productId: String, day: String)
 
-    /** Rows and key are saved together, so a retry sends exactly these rows (C1). */
+    /** Read, save as batches and delete in one transaction: a tap committing meanwhile is never lost (C1). */
     @Transaction
-    open suspend fun freezeTapBatch(batch: TapBatchEntity, rows: List<TapCountEntity>) {
-        insertTapBatch(batch)
-        rows.forEach { deleteTapCount(it.productId, it.day) }
+    open suspend fun freezeTapBatches(today: String, nowMs: Long, newKey: () -> String) {
+        for ((batch, rows) in com.shaurya.shopfront.display.planTapBatches(tapCountsBefore(today), nowMs, newKey)) {
+            insertTapBatch(batch)
+            rows.forEach { deleteTapCount(it.productId, it.day) }
+        }
     }
 
     // cutout metrics

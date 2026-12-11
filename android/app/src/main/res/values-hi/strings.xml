@@ -169,4 +169,5 @@
     <string name="scan_title">कीमत देखने के लिए स्कैन करें</string>
     <string name="scan_unknown">Ask at the counter / काउंटर पर पूछें</string>
     <string name="scan_close">बंद करें</string>
+    <string name="scan_no_camera">कैमरा बंद है। Ask at the counter / काउंटर पर पूछें</string>
 </resources>
