@@ -11,6 +11,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shaurya.shopfront.core.Mode
 import com.shaurya.shopfront.display.DisplayGraph
 import com.shaurya.shopfront.owner.OwnerGraph
+import com.shaurya.shopfront.update.UpdateHost
 import com.shaurya.shopfront.ui.ChooserScreen
 import com.shaurya.shopfront.ui.theme.ShopfrontTheme
 import androidx.lifecycle.lifecycleScope
@@ -51,7 +52,7 @@ class MainActivity : ComponentActivity() {
                         onSignIn = { vm.choose(Mode.OWNER) }, // placeholder until the sign-in task
                         onPairTablet = { vm.choose(Mode.DISPLAY) }, // placeholder until the pairing task
                     )
-                    Mode.OWNER -> OwnerGraph()
+                    Mode.OWNER -> UpdateHost { OwnerGraph() }
                     Mode.DISPLAY -> DisplayGraph()
                 }
             }

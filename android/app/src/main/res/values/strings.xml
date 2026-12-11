@@ -25,4 +25,10 @@
     <string name="kiosk_remove_title">Remove device owner?</string>
     <string name="kiosk_remove_body">This can only be undone by a factory reset of the tablet. Kiosk mode will stop.</string>
     <string name="kiosk_remove_confirm">Remove</string>
+    <string name="update_available">Update available</string>
+    <string name="update_button">Update</string>
+    <string name="update_downloading">Downloading…</string>
+    <string name="update_required_title">Update required</string>
+    <string name="update_required_body">This version is too old to keep working. Update to continue.</string>
+    <string name="update_allow_unknown">Allow Shopfront to install updates, then tap Update again.</string>
 </resources>

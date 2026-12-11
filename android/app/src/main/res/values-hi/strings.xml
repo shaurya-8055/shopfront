@@ -25,4 +25,10 @@
     <string name="kiosk_remove_title">डिवाइस ओनर हटाएँ?</string>
     <string name="kiosk_remove_body">इसे केवल टैबलेट को फ़ैक्टरी रीसेट करके ही वापस किया जा सकता है। कियोस्क बंद हो जाएगा।</string>
     <string name="kiosk_remove_confirm">हटाएँ</string>
+    <string name="update_available">नया अपडेट उपलब्ध है</string>
+    <string name="update_button">अपडेट करें</string>
+    <string name="update_downloading">डाउनलोड हो रहा है…</string>
+    <string name="update_required_title">अपडेट ज़रूरी है</string>
+    <string name="update_required_body">यह संस्करण बहुत पुराना है और अब काम नहीं करेगा। जारी रखने के लिए अपडेट करें।</string>
+    <string name="update_allow_unknown">Shopfront को अपडेट इंस्टॉल करने की अनुमति दें, फिर दोबारा अपडेट दबाएँ।</string>
 </resources>
