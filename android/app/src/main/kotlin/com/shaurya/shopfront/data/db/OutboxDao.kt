@@ -36,6 +36,13 @@ abstract class OutboxDao {
     @Query("SELECT * FROM attention WHERE op_id = :opId") abstract suspend fun attentionOne(opId: String): AttentionEntity?
     @Query("SELECT * FROM attention ORDER BY created_at") abstract suspend fun attentionList(): List<AttentionEntity>
 
+    @Query("SELECT COUNT(*) FROM outbox WHERE actor_id IS NULL OR actor_id != :actor") abstract suspend fun foreignQueuedCount(actor: String): Int
+    @Query("SELECT COUNT(*) FROM attention WHERE actor_id IS NULL OR actor_id != :actor") abstract suspend fun foreignAttentionCount(actor: String): Int
+    @Query("SELECT * FROM outbox WHERE actor_id IS NULL OR actor_id != :actor") abstract suspend fun foreignQueued(actor: String): List<OutboxEntity>
+    @Query("SELECT * FROM attention WHERE actor_id IS NULL OR actor_id != :actor") abstract suspend fun foreignAttention(actor: String): List<AttentionEntity>
+    @Query("DELETE FROM outbox WHERE actor_id IS NULL OR actor_id != :actor") abstract suspend fun deleteForeignQueued(actor: String)
+    @Query("DELETE FROM attention WHERE actor_id IS NULL OR actor_id != :actor") abstract suspend fun deleteForeignAttention(actor: String)
+
     /** Drops every queued op and attention row that names [id] (a discarded CreateProduct). */
     @Query("DELETE FROM outbox WHERE entity_id = :id OR product_id = :id") abstract suspend fun dropQueued(id: String)
     @Query("DELETE FROM attention WHERE entity_id = :id OR product_id = :id") abstract suspend fun dropAttention(id: String)

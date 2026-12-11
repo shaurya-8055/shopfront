@@ -32,13 +32,13 @@ class OutboxWorker @AssistedInject constructor(
          * APPEND_OR_REPLACE, not KEEP: an edit made while a run is in flight must get its own run after it
          * (a KEEP'd request would be dropped, and the running pass may already have read the queue).
          */
-        fun enqueue(context: Context, delaySeconds: Long = 0) {
+        fun enqueue(context: Context, delaySeconds: Long = 0, policy: ExistingWorkPolicy = ExistingWorkPolicy.APPEND_OR_REPLACE) {
             val req = OneTimeWorkRequestBuilder<OutboxWorker>()
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                 .setInitialDelay(delaySeconds, TimeUnit.SECONDS)
                 .build()
-            WorkManager.getInstance(context).enqueueUniqueWork("outbox", ExistingWorkPolicy.APPEND_OR_REPLACE, req)
+            WorkManager.getInstance(context).enqueueUniqueWork("outbox", policy, req)
         }
     }
 }

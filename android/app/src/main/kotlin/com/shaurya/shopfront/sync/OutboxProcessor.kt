@@ -15,6 +15,9 @@ import okhttp3.RequestBody.Companion.asRequestBody
 import java.io.File
 import javax.inject.Inject
 
+/** A dead session: block all background calls and drop the credentials. Not used for 403 `forbidden` (that is Attention). */
+internal fun authLost(block: AuthBlock, creds: CredentialStore): suspend () -> Unit = { block.set(true); creds.clear() }
+
 sealed interface RunResult {
     /** Everything that can go was sent (entries parked in attention may remain). */
     data object Drained : RunResult
@@ -31,6 +34,8 @@ class OutboxProcessor(
     private val store: OutboxStore,
     private val api: Api,
     private val canRun: suspend () -> Boolean,
+    /** The signed-in user's id. Entries queued by anyone else (or by nobody known) are never sent (rule 17). */
+    private val actor: suspend () -> String?,
     private val onAuthLost: suspend () -> Unit,
     private val pullNow: suspend () -> Unit,
     private val pause: suspend (Long) -> Unit = { delay(it) },
@@ -41,12 +46,14 @@ class OutboxProcessor(
     ) : this(
         store, api,
         canRun = { pull.canPull() },
-        onAuthLost = { block.set(true); creds.clear() },
+        actor = { creds.ready(); creds.state.value?.me?.id },
+        onAuthLost = authLost(block, creds),
         pullNow = { sync.pullNow() },
     )
 
     suspend fun runOnce(): RunResult {
         if (!canRun()) return RunResult.Paused
+        val me = actor() ?: return RunResult.Paused
         val blocked = store.attentionRefs().toMutableSet()
         var requests = 0
         var processed = 0
@@ -57,7 +64,13 @@ class OutboxProcessor(
                 blocked += setOfNotNull(e.entityId, e.productId); processed++
                 continue
             }
-            if (op.refs.any { it in blocked } || e.entityId in blocked || e.productId in blocked) continue
+            if (e.actorId != me) { // another account's key: the server would apply it again
+                blocked += setOfNotNull(e.entityId, e.productId); continue
+            }
+            if (op.refs.any { it in blocked } || e.entityId in blocked || e.productId in blocked) {
+                blocked += setOfNotNull(e.entityId, e.productId) // so later ops that reference them wait too
+                continue
+            }
             var rateWaits = 0
             while (true) {
                 if (requests >= PACE_AFTER) pause(PACE_MS) // C5: gentle on the shared IP bucket
@@ -96,7 +109,7 @@ class OutboxProcessor(
     }
 
     private fun attention(e: OutboxEntity, reason: String, details: String) =
-        AttentionEntity(e.opId, e.type, e.entityId, e.productId, reason, details, e.payload, now())
+        AttentionEntity(e.opId, e.type, e.entityId, e.productId, reason, details, e.payload, now(), e.actorId)
 
     /** The error's extras as JSON (price_conflict carries `current_price_paise`), else its message. */
     private fun details(r: ApiResult<*>): String {

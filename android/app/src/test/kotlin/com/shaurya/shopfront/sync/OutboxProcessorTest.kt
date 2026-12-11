@@ -1,5 +1,13 @@
 package com.shaurya.shopfront.sync
 
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.shaurya.shopfront.core.model.ProcessedShot
+import com.shaurya.shopfront.data.CredentialStore
+import com.shaurya.shopfront.data.photoOps
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import java.io.File
 import com.shaurya.shopfront.data.db.AttentionEntity
 import com.shaurya.shopfront.data.db.OutboxEntity
 import com.shaurya.shopfront.data.net.*
@@ -93,16 +101,17 @@ class OutboxProcessorTest {
 
     private class Env(val store: FakeStore, val api: FakeApi) {
         var canRun = true
+        var me: String? = "A"
         var authLost = 0
         var pulls = 0
         val pauses = mutableListOf<Long>()
-        val processor = OutboxProcessor(store, api, { canRun }, { authLost++ }, { pulls++ }, { pauses += it }, { 1L })
+        val processor = OutboxProcessor(store, api, { canRun }, { me }, { authLost++ }, { pulls++ }, { pauses += it }, { 1L })
         fun run() = runBlocking { processor.runOnce() }
     }
 
     private fun env(respond: (Sent) -> Response<*>) = Env(FakeStore(), FakeApi(respond))
 
-    private fun Env.add(op: OutboxOp, opId: String) { runBlocking { store.insert(op.toEntry(opId, 0)) } }
+    private fun Env.add(op: OutboxOp, opId: String, actor: String? = "A") { runBlocking { store.insert(op.toEntry(opId, 0, actor)) } }
     private fun patch(id: String) = PatchProduct(id, JsonObject(mapOf("name_en" to JsonPrimitive("x"))))
 
     @Test fun thirtyOpsAcrossThreeProductsDrainInOrderEachWithItsOwnKey() {
@@ -184,10 +193,11 @@ class OutboxProcessorTest {
         e.add(CreateCategory(CreateCategoryBody("C", "x", "TILES")), "cat")
         e.add(PatchCategory("C", JsonObject(emptyMap())), "catPatch")
         e.add(CreateProduct(CreateProductBody("P", "C", "x", 100)), "prod")
+        e.add(patch("P"), "patchP") // after the blocked create of P: must not jump ahead of it
         e.add(patch("Q"), "other")
         e.run()
         assertEquals(listOf("createCategory", "patchProduct"), e.api.sent.map { it.method })
-        assertEquals(listOf("catPatch", "prod"), e.store.queue.map { it.opId })
+        assertEquals(listOf("catPatch", "prod", "patchP"), e.store.queue.map { it.opId })
     }
 
     @Test fun priceConflictKeepsItsExtrasForSetMine() {
@@ -204,7 +214,7 @@ class OutboxProcessorTest {
         e.run()
         assertEquals(listOf("price"), e.store.queue.map { it.opId })
         val edited = CreateProduct(CreateProductBody("P", "C", "x", 100, barcode = "5678"))
-        assertTrue(runBlocking { e.store.reissue("create", edited, "create2", 5) })
+        assertTrue(runBlocking { e.store.reissue("create", edited, "create2", 5, "A") })
         assertTrue(e.store.attn.isEmpty())
         assertEquals(listOf("create2", "price"), e.store.queue.map { it.opId }) // new key, still first
         e.api.sent.clear()
@@ -252,4 +262,70 @@ class OutboxProcessorTest {
         assertEquals(op, back)
         assertEquals("P", back!!.entityId); assertEquals("P", back.productId)
     }
+
+    @Test fun reissuedCategoryStillRunsBeforeItsProductsAndTheirPatches() {
+        val e = env { if (it.key == "cat") err(422, "validation") else ok(it.method, it.id) }
+        e.add(CreateCategory(CreateCategoryBody("C", "x", "TILES")), "cat")
+        e.add(CreateProduct(CreateProductBody("P", "C", "x", 100)), "prod")
+        e.add(patch("P"), "patchP")
+        e.add(patch("Q"), "other")
+        e.run()
+        assertEquals(listOf("prod", "patchP"), e.store.queue.map { it.opId })
+        assertTrue(runBlocking { e.store.reissue("cat", CreateCategory(CreateCategoryBody("C", "fixed", "TILES")), "cat2", 2, "A") })
+        assertEquals(listOf("cat2", "prod", "patchP"), e.store.queue.map { it.opId })
+        e.api.sent.clear()
+        e.run()
+        assertEquals(listOf("cat2", "prod", "patchP"), e.api.sent.map { it.key })
+    }
+
+    @Test fun entriesOfAnotherActorAreNeverSentUntilThatActorIsBack() {
+        val e = env { ok(it.method, it.id) }
+        e.add(patch("P"), "a1", "A")
+        e.add(patch("P"), "b1", "B")
+        e.add(patch("Q"), "q", "B")
+        e.add(patch("R"), "legacy", null)
+        e.me = "B"
+        assertEquals(RunResult.Drained, e.run())
+        // A's a1 is held, and B's own b1 waits behind it (same product); q goes.
+        assertEquals(listOf("q"), e.api.sent.map { it.key })
+        assertEquals(listOf("a1", "b1", "legacy"), e.store.queue.map { it.opId })
+        e.me = "A"
+        e.api.sent.clear()
+        e.run()
+        assertEquals(listOf("a1"), e.api.sent.map { it.key }) // A is current again; B's and the unknown-actor entries stay
+        assertEquals(listOf("b1", "legacy"), e.store.queue.map { it.opId })
+    }
+
+    @Test fun lostSessionSetsTheRealAuthBlockAndClearsRealCredentials() = runBlocking {
+        val block = AuthBlock(PreferenceDataStoreFactory.create { tmp.newFile("b.preferences_pb") })
+        val creds = CredentialStore(
+            PreferenceDataStoreFactory.create { tmp.newFile("c.preferences_pb") }, IdentityCipher,
+            CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        )
+        creds.saveSession("s_x", UserDto("A", "a@b.c", "Papa", "OWNER", "ACTIVE"))
+        assertFalse(block.isBlocked())
+        authLost(block, creds)()
+        assertTrue(block.isBlocked())
+        assertNull(creds.currentToken())
+        assertNull(creds.state.value!!.me)
+    }
+
+    @Test fun photoOpsPutThreeUploadsBeforeEachAddPhoto() {
+        fun shot(n: Int) = ProcessedShot(
+            mapOf(320 to File("/p/t$n.webp"), 800 to File("/p/m$n.webp"), 1600 to File("/p/f$n.webp")),
+            mapOf(320 to "t$n", 800 to "m$n", 1600 to "f$n"), 1600, 1600, false, 0,
+        )
+        var n = 0
+        val ops = photoOps("P", 1, listOf(shot(1), shot(2))) { "ph${++n}" }
+        assertEquals(listOf("UploadMedia", "UploadMedia", "UploadMedia", "AddPhoto", "UploadMedia", "UploadMedia", "UploadMedia", "AddPhoto"), ops.map { it.typeName() })
+        val add2 = ops.last() as AddPhoto
+        assertEquals(listOf(2, "t2", "m2", "f2"), listOf(add2.position, add2.shaThumb, add2.shaMedium, add2.shaFull))
+        assertEquals(listOf("t1", "m1", "f1"), ops.take(3).map { (it as UploadMedia).sha })
+        assertTrue(ops.all { it.productId == "P" })
+    }
+}
+
+private object IdentityCipher : com.shaurya.shopfront.data.Cipherer {
+    override fun encrypt(plain: ByteArray) = plain
+    override fun decrypt(data: ByteArray) = data
 }

@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "99983f724acf43180c44c250e0cc0484",
+    "identityHash": "0db099de85bf55c7700b8b3588e5846b",
     "entities": [
       {
         "tableName": "category",
@@ -366,7 +366,7 @@
       },
       {
         "tableName": "outbox",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`local_seq` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `op_id` TEXT NOT NULL, `type` TEXT NOT NULL, `entity_id` TEXT NOT NULL, `product_id` TEXT, `payload` TEXT NOT NULL, `attempts` INTEGER NOT NULL, `created_at` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`local_seq` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `op_id` TEXT NOT NULL, `type` TEXT NOT NULL, `entity_id` TEXT NOT NULL, `product_id` TEXT, `payload` TEXT NOT NULL, `attempts` INTEGER NOT NULL, `created_at` INTEGER NOT NULL, `actor_id` TEXT)",
         "fields": [
           {
             "fieldPath": "localSeq",
@@ -414,6 +414,11 @@
             "columnName": "created_at",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "actorId",
+            "columnName": "actor_id",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -436,7 +441,7 @@
       },
       {
         "tableName": "attention",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`op_id` TEXT NOT NULL, `type` TEXT NOT NULL, `entity_id` TEXT NOT NULL, `product_id` TEXT, `reason` TEXT NOT NULL, `details` TEXT NOT NULL, `payload` TEXT NOT NULL, `created_at` INTEGER NOT NULL, PRIMARY KEY(`op_id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`op_id` TEXT NOT NULL, `type` TEXT NOT NULL, `entity_id` TEXT NOT NULL, `product_id` TEXT, `reason` TEXT NOT NULL, `details` TEXT NOT NULL, `payload` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `actor_id` TEXT, PRIMARY KEY(`op_id`))",
         "fields": [
           {
             "fieldPath": "opId",
@@ -484,6 +489,11 @@
             "columnName": "created_at",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "actorId",
+            "columnName": "actor_id",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -718,7 +728,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '99983f724acf43180c44c250e0cc0484')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '0db099de85bf55c7700b8b3588e5846b')"
     ]
   }
 }

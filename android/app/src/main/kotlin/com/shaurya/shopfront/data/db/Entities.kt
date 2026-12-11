@@ -88,6 +88,8 @@ data class OutboxEntity(
     val payload: String,
     val attempts: Int,
     @ColumnInfo(name = "created_at") val createdAt: Long,
+    /** Who queued it. Idempotency keys are per actor (rule 17): another actor's entries are never sent. */
+    @ColumnInfo(name = "actor_id") val actorId: String? = null,
 )
 
 @Entity(tableName = "attention", indices = [Index("entity_id")])
@@ -101,6 +103,7 @@ data class AttentionEntity(
     /** The original op JSON, so a retry or "set mine" can be rebuilt. */
     val payload: String,
     @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "actor_id") val actorId: String? = null,
 )
 
 @Entity(tableName = "tap_count", primaryKeys = ["product_id", "day"])

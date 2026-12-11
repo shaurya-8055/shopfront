@@ -30,6 +30,8 @@ object OutboxPolicy {
                 s == 429 || s >= 500 -> Verdict.Retry
                 s == 410 && (op is DeleteProduct || op is DeletePhoto) -> Verdict.Done
                 s == 409 && code == "already_exists" && (op is CreateCategory || op is CreateProduct || op is AddPhoto) -> Verdict.Done
+                // 403 `forbidden` lands here on purpose (C4): it must never clear an owner's credentials.
+                // Only PauseAuth does. (PullSync's forbidden handling sets the AuthBlock but does not clear them either.)
                 else -> Verdict.Attention(code ?: "http_$s")
             }
         }

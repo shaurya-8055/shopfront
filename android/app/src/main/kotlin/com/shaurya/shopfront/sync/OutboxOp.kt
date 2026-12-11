@@ -92,5 +92,8 @@ fun OutboxOp.encode(): String = ApiJson.encodeToString(OutboxOp.serializer(), th
 fun decodeOp(payload: String): OutboxOp? =
     runCatching { ApiJson.decodeFromString(OutboxOp.serializer(), payload) }.getOrNull()
 
-fun OutboxOp.toEntry(opId: String, now: Long) =
-    OutboxEntity(0, opId, typeName(), entityId, productId, encode(), 0, now)
+fun OutboxOp.toEntry(opId: String, now: Long, actorId: String? = null) =
+    OutboxEntity(0, opId, typeName(), entityId, productId, encode(), 0, now, actorId)
+
+/** The ids an entry waits on: its op's [OutboxOp.refs], or just its columns when the payload is unreadable. */
+fun OutboxEntity.refs(): Set<String> = decodeOp(payload)?.refs ?: setOfNotNull(entityId, productId)

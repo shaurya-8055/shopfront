@@ -66,5 +66,6 @@ abstract class CatalogDao {
 
     @Query("SELECT * FROM product WHERE id = :id") abstract suspend fun productById(id: String): ProductEntity?
     @Query("SELECT COUNT(*) FROM photo WHERE product_id = :productId AND deleted = 0") abstract suspend fun livePhotoCount(productId: String): Int
+    @Query("SELECT MAX(position) FROM photo WHERE product_id = :productId AND deleted = 0") abstract suspend fun maxPhotoPosition(productId: String): Int?
     @Query("DELETE FROM photo WHERE product_id = :productId") abstract suspend fun deletePhotosOf(productId: String)
 }

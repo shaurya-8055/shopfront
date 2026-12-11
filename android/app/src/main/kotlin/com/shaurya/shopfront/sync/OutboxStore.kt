@@ -30,15 +30,20 @@ interface OutboxStore {
  * even when the body differs), then moves the entries that were waiting behind it to after it, so a retried
  * CreateProduct still runs before its own price or photo ops. Their opIds are kept.
  */
-suspend fun OutboxStore.reissue(oldOpId: String, op: OutboxOp, newOpId: String, now: Long): Boolean {
+suspend fun OutboxStore.reissue(oldOpId: String, op: OutboxOp, newOpId: String, now: Long, actorId: String?): Boolean {
     val a = attention(oldOpId) ?: return false
     deleteAttention(oldOpId)
-    val seq = insert(op.toEntry(newOpId, now))
-    val waiting = setOfNotNull(a.entityId, a.productId)
-    pending().filter { it.localSeq < seq && (it.entityId in waiting || it.productId in waiting) }.forEach {
-        delete(it.opId)
-        insert(it.copy(localSeq = 0))
+    val seq = insert(op.toEntry(newOpId, now, actorId))
+    // Transitive, in queue order: a moved entry's own ids make its dependants move too (category -> product -> patch).
+    val waiting = setOfNotNull(a.entityId, a.productId).toMutableSet()
+    val moved = ArrayList<OutboxEntity>()
+    for (e in pending().filter { it.localSeq < seq }) {
+        if (e.refs().any { it in waiting } || e.entityId in waiting || e.productId in waiting) {
+            moved += e
+            waiting += setOfNotNull(e.entityId, e.productId)
+        }
     }
+    moved.forEach { delete(it.opId); insert(it.copy(localSeq = 0)) }
     return true
 }
 

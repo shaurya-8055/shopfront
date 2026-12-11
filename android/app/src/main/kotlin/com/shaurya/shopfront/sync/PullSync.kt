@@ -88,6 +88,7 @@ class PullSync(
 
     private suspend fun unauthorized(): PullOutcome { block.set(true); return PullOutcome.Unauthorized }
 
+    // `forbidden` only blocks background calls (AuthBlock); credentials are never cleared here, sign-in lifts the block.
     private fun ApiResult.Http.isAuthFailure() =
         status == 401 || (status == 403 && error?.code in AUTH_403)
 
