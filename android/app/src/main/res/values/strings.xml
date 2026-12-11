@@ -6,4 +6,13 @@
     <string name="chooser_pair_tablet">Pair this tablet</string>
     <string name="owner_placeholder">Owner catalogue</string>
     <string name="display_placeholder">Shop display</string>
+    <string name="signin_title">Sign in with Google</string>
+    <string name="signin_button">Sign in</string>
+    <string name="signin_retry">Retry</string>
+    <string name="signin_error_network">No connection. Check the internet and try again.</string>
+    <string name="signin_error_generic">Something went wrong. Please try again.</string>
+    <string name="signin_not_configured">Sign-in not configured yet</string>
+    <string name="signin_waiting">Shaurya needs to approve you</string>
+    <string name="signin_check_again">Check again</string>
+    <string name="signin_disabled">Your access has been turned off. Please ask Shaurya.</string>
 </resources>

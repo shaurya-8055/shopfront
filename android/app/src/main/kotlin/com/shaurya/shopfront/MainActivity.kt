@@ -12,12 +12,22 @@ import com.shaurya.shopfront.display.DisplayGraph
 import com.shaurya.shopfront.owner.OwnerGraph
 import com.shaurya.shopfront.ui.ChooserScreen
 import com.shaurya.shopfront.ui.theme.ShopfrontTheme
+import com.shaurya.shopfront.owner.signin.CredentialManagerTokenSource
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var tokenSource: CredentialManagerTokenSource
+
+    override fun onDestroy() {
+        tokenSource.attach(null)
+        super.onDestroy()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        tokenSource.attach(this)
         enableEdgeToEdge()
         setContent {
             ShopfrontTheme {
