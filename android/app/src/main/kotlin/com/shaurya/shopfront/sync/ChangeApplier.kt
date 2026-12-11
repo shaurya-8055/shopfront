@@ -95,15 +95,15 @@ class ChangeApplier @Inject constructor(private val db: AppDatabase) {
     }
 }
 
-private fun com.shaurya.shopfront.data.net.CategoryDto.toEntity() = CategoryEntity(
+internal fun com.shaurya.shopfront.data.net.CategoryDto.toEntity() = CategoryEntity(
     id, nameEn, nameHi, sortOrder, displayStyle, isHidden, seq, deleted, updatedAt, updatedBy, updatedByName,
 )
 
-private fun com.shaurya.shopfront.data.net.ProductDto.toEntity() = ProductEntity(
+internal fun com.shaurya.shopfront.data.net.ProductDto.toEntity() = ProductEntity(
     id, categoryId, nameEn, nameHi, searchAliases, pricePaise, unit, packSize, mrpPaise, barcode, stockQty,
     isFeatured, isHidden, seq, deleted, updatedAt, updatedBy, updatedByName,
 )
 
-private fun com.shaurya.shopfront.data.net.PhotoDto.toEntity() = PhotoEntity(
+internal fun com.shaurya.shopfront.data.net.PhotoDto.toEntity() = PhotoEntity(
     id, productId, position, shaThumb, shaMedium, shaFull, width, height, createdAt, seq, deleted, updatedAt, updatedBy,
 )
