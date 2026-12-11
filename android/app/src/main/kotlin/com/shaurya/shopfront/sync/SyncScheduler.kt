@@ -54,6 +54,7 @@ class SyncScheduler @Inject constructor(
     override suspend fun resume() {
         block.set(false)
         launchLoop()
+        OutboxWorker.enqueue(context) // ops queued before the 401 can go now
     }
 
     /** 15-min WorkManager safety net; KEEP so a restart doesn't reset the timer. */
