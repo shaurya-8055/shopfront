@@ -46,6 +46,7 @@ fun DisplayGraph(sync: DisplaySyncViewModel = hiltViewModel(), vm: DisplayViewMo
     LaunchedEffect(Unit) {
         UpdateWorker.scheduleNightly(ctx) // T14: nightly self-update (device owner only, see UpdateWorker)
         sync.schedulePeriodic()
+        TapUploadWorker.schedule(ctx)
     }
     if (state == FirstSync.Done) {
         val owner = LocalLifecycleOwner.current
@@ -76,7 +77,6 @@ fun DisplayGraph(sync: DisplaySyncViewModel = hiltViewModel(), vm: DisplayViewMo
                 now = System::currentTimeMillis,
                 onToggleLanguage = { activity?.let(AppLocale::toggle) },
                 disconnected = blocked,
-                // TODO(Task 12): onScan = { open the barcode scan screen }
             )
         }
         if (repairing) PairScreen(onCancel = { repairing = false }, onPaired = { repairing = false; sync.run() })

@@ -29,19 +29,19 @@ fun DisplayNav(
     now: () -> Long,
     onToggleLanguage: () -> Unit,
     disconnected: Boolean = false,
-    onScan: (() -> Unit)? = null,
 ) {
     val hindi = isHindi()
     val timer = remember { IdleTimer(now) }
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
     var nowMs by remember { mutableLongStateOf(now()) }
     var idle by remember { mutableStateOf(IdleState.Active) }
+    var scanning by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         while (true) {
             nowMs = now()
             idle = timer.state(onDetail = openId != null)
-            if (idle != IdleState.Active) { openId = null; vm.reset() } // next customer starts clean
+            if (idle != IdleState.Active) { openId = null; scanning = false; vm.reset() } // next customer starts clean
             delay(1_000)
         }
     }
@@ -67,13 +67,19 @@ fun DisplayNav(
         HomeScreen(
             query, { vm.query.value = it }, categories, selected, { vm.category.value = it },
             featured, products, lastSuccess, nowMs, hindi, disconnected,
-            onOpen = { openId = it }, onToggleLanguage = onToggleLanguage, onScan = onScan,
+            onOpen = { openId = it }, onToggleLanguage = onToggleLanguage, onScan = { scanning = true },
         )
         openId?.let { id ->
             val loaded by remember(id) { vm.product(id).map { Loaded(it) } }.collectAsState(null)
             val l = loaded
-            if (l?.item != null) DetailScreen(l.item, hindi) { openId = null }
+            if (l?.item != null) {
+                LaunchedEffect(id) { vm.recordTap(id) } // one tap per open
+                DetailScreen(l.item, hindi) { openId = null }
+            }
             else if (l != null) LaunchedEffect(l) { openId = null } // deleted by a sync meanwhile
+        }
+        if (scanning) {
+            ScanScreen(vm::idForBarcode, onFound = { scanning = false; openId = it }, onClose = { scanning = false })
         }
         if (idle == IdleState.Slideshow) {
             val slides by vm.slideshow.collectAsState()

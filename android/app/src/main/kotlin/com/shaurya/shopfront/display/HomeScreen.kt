@@ -67,7 +67,7 @@ fun HomeScreen(
     disconnected: Boolean,
     onOpen: (String) -> Unit,
     onToggleLanguage: () -> Unit,
-    /** TODO(Task 12): pass the barcode-scan handler here. Null hides the button. */
+    /** Opens the scan screen. Null hides the button. */
     onScan: (() -> Unit)? = null,
 ) {
     val priceList = categories.firstOrNull { it.id == selected }?.displayStyle == "PRICE_LIST"

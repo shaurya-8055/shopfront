@@ -92,6 +92,17 @@ class ApiContractTest {
         assertEquals("""{"price_paise":1100,"base_price_paise":1000}""", req.body.readUtf8())
     }
 
+    @Test fun tapsBodyShapeKeyAndAccepted() = runBlocking {
+        creds.saveDevice("dev1", "d_tok", "pbkdf2-sha256\$100000\$c2\$aGFzaA")
+        reply(200, """{"accepted":1}""")
+        val r = call { api.taps("k1", TapsBody(listOf(TapCount("0190f3a2-7c3b-7a11-8b6e-3f2a1c9d4e50", "2026-12-10", 3)))) }
+        assertEquals(1, (r as ApiResult.Ok).value.accepted)
+        val req = server.takeRequest()
+        assertEquals("POST", req.method); assertEquals("/api/v1/taps", req.path)
+        assertEquals("k1", req.getHeader("Idempotency-Key")); assertEquals("Bearer d_tok", req.getHeader("Authorization"))
+        assertEquals("""{"counts":[{"product_id":"0190f3a2-7c3b-7a11-8b6e-3f2a1c9d4e50","day":"2026-12-10","count":3}]}""", req.body.readUtf8())
+    }
+
     @Test fun deviceTokenUsedWhenNoSession() = runBlocking {
         creds.saveDevice("dev1", "d_tok", "pbkdf2-sha256\$100000\$c2\$aGFzaA")
         reply(200, """{"changes":[],"next":0,"has_more":false}""")

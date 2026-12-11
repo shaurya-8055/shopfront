@@ -168,4 +168,7 @@
     <string name="pair_busy">Too many tries. Wait a minute, then scan again.</string>
     <string name="pair_cancel">Cancel</string>
     <string name="kiosk_repair">Pair again</string>
+    <string name="scan_title">Scan to check price</string>
+    <string name="scan_unknown">Ask at the counter / काउंटर पर पूछें</string>
+    <string name="scan_close">Close</string>
 </resources>

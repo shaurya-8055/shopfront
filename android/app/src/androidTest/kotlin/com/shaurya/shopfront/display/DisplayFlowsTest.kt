@@ -91,7 +91,7 @@ class DisplayFlowsTest {
     }
 
     private fun show() {
-        val vm = DisplayViewModel(db.catalogDao(), db.miscDao())
+        val vm = DisplayViewModel(db.catalogDao(), db.miscDao(), TapCounter(RoomTapStore(db.miscDao())))
         rule.setContent { ShopfrontTheme { DisplayNav(vm, now = { clock }, onToggleLanguage = {}) } }
     }
 

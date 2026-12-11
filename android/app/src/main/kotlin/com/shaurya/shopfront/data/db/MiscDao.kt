@@ -64,6 +64,17 @@ abstract class MiscDao {
         bumpTap(productId, day, n)
     }
     @Query("SELECT * FROM tap_count") abstract suspend fun tapCounts(): List<TapCountEntity>
+    @Query("SELECT * FROM tap_count WHERE day < :today ORDER BY day, product_id")
+    abstract suspend fun tapCountsBefore(today: String): List<TapCountEntity>
+    @Query("DELETE FROM tap_count WHERE product_id = :productId AND day = :day")
+    protected abstract suspend fun deleteTapCount(productId: String, day: String)
+
+    /** Rows and key are saved together, so a retry sends exactly these rows (C1). */
+    @Transaction
+    open suspend fun freezeTapBatch(batch: TapBatchEntity, rows: List<TapCountEntity>) {
+        insertTapBatch(batch)
+        rows.forEach { deleteTapCount(it.productId, it.day) }
+    }
 
     // cutout metrics
     @Insert abstract suspend fun insertCutout(row: CutoutMetricEntity): Long

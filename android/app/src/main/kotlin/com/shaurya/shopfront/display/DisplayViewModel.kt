@@ -23,12 +23,18 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.Instant
 import javax.inject.Inject
 
 /** Browse, search and detail for the shop tablet. Everything reads Room, so it works with no network. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class DisplayViewModel @Inject constructor(private val dao: CatalogDao, misc: MiscDao) : ViewModel() {
+class DisplayViewModel @Inject constructor(
+    private val dao: CatalogDao,
+    misc: MiscDao,
+    private val taps: TapCounter,
+) : ViewModel() {
     val query = MutableStateFlow("")
     val category = MutableStateFlow<String?>(null)
 
@@ -53,6 +59,14 @@ class DisplayViewModel @Inject constructor(private val dao: CatalogDao, misc: Mi
         .cachedIn(viewModelScope)
 
     fun product(id: String): Flow<ProductWithPhotos?> = dao.product(id)
+
+    /** The visible product with this barcode (scan), or null. */
+    suspend fun idForBarcode(code: String): String? = dao.byBarcode(code, includeHidden = false)?.id
+
+    /** A customer opened a product's detail. */
+    fun recordTap(productId: String) {
+        viewModelScope.launch { taps.record(productId, Instant.now()) }
+    }
 
     /** Back to a clean Home for the next customer. */
     fun reset() {
