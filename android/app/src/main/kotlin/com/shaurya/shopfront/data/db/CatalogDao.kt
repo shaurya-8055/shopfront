@@ -25,6 +25,11 @@ abstract class CatalogDao {
     @Query("DELETE FROM category WHERE id IN (:ids)") abstract suspend fun deleteCategories(ids: List<String>)
     @Query("DELETE FROM photo WHERE id IN (:ids)") abstract suspend fun deletePhotos(ids: List<String>)
 
+    // local seq of a row (tombstones included), so the feed never overwrites newer local data
+    @Query("SELECT seq FROM category WHERE id = :id") abstract suspend fun categorySeq(id: String): Long?
+    @Query("SELECT seq FROM product WHERE id = :id") abstract suspend fun productSeq(id: String): Long?
+    @Query("SELECT seq FROM photo WHERE id = :id") abstract suspend fun photoSeq(id: String): Long?
+
     @Query("SELECT $COVER WHERE $VISIBLE AND (:categoryId IS NULL OR p.category_id = :categoryId) " +
         "ORDER BY p.name_en, p.id")
     abstract fun pagingProducts(categoryId: String?, includeHidden: Boolean): PagingSource<Int, ProductWithCover>

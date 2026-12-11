@@ -33,6 +33,9 @@ abstract class MiscDao {
     @Query("DELETE FROM deferred_change WHERE kind = :kind AND entity_id = :entityId")
     abstract suspend fun deleteDeferred(kind: String, entityId: String)
 
+    @Query("SELECT * FROM deferred_change ORDER BY seq")
+    abstract suspend fun allDeferred(): List<DeferredChangeEntity>
+
     // bulk history (C7)
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun insertBulk(row: BulkHistoryEntity)
     @Query("SELECT * FROM bulk_history WHERE created_at >= :since ORDER BY created_at DESC")
