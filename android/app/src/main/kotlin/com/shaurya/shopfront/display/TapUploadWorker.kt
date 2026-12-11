@@ -1,6 +1,5 @@
 package com.shaurya.shopfront.display
 
-import com.shaurya.shopfront.BuildConfig
 import android.content.Context
 import android.util.Log
 import androidx.hilt.work.HiltWorker
@@ -11,6 +10,7 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.shaurya.shopfront.BuildConfig
 import com.shaurya.shopfront.core.Mode
 import com.shaurya.shopfront.core.ModeStore
 import com.shaurya.shopfront.core.Uuid7

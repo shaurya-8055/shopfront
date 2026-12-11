@@ -13,7 +13,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-private const val TARGET = "com.shaurya.shopfront"
+private const val TARGET = "com.shaurya.shopfront.benchmark"
 
 /** startup -> scroll -> open detail -> back, on the seeded 1,000-product catalogue. */
 @RunWith(AndroidJUnit4::class)

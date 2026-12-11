@@ -1,6 +1,5 @@
 package com.shaurya.shopfront.display
 
-import com.shaurya.shopfront.BuildConfig
 import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.Constraints
@@ -16,6 +15,7 @@ import coil3.request.CachePolicy
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.size.Size
+import com.shaurya.shopfront.BuildConfig
 import com.shaurya.shopfront.core.Mode
 import com.shaurya.shopfront.core.ModeStore
 import com.shaurya.shopfront.core.photoModel

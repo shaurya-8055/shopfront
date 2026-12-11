@@ -12,6 +12,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.shaurya.shopfront.BuildConfig
 import com.shaurya.shopfront.core.IST
 import com.shaurya.shopfront.kiosk.KioskController
 import com.shaurya.shopfront.kiosk.ShopHoursStore
@@ -41,6 +42,7 @@ interface UpdateDeps {
  */
 class UpdateWorker(private val ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
+        if (!BuildConfig.BACKGROUND_SYNC) return Result.success() // benchmark builds never call the server
         val d = EntryPointAccessors.fromApplication(ctx, UpdateDeps::class.java)
         val run = UpdateRun(
             fetch = d.checker()::fetch,

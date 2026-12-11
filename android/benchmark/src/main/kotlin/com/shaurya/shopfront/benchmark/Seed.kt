@@ -5,7 +5,8 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 
-const val TARGET = "com.shaurya.shopfront"
+/** The benchmark build installs as <appId>.benchmark, beside the live app. */
+const val TARGET = "com.shaurya.shopfront.benchmark"
 
 /**
  * One launch with `seed=1000` makes the app fill Room with 1,000 products and enter display mode (src/benchmark

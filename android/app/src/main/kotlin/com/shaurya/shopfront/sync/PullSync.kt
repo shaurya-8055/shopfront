@@ -1,12 +1,12 @@
 package com.shaurya.shopfront.sync
 
-import com.shaurya.shopfront.BuildConfig
 import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import com.shaurya.shopfront.BuildConfig
 import com.shaurya.shopfront.data.CredentialStore
 import com.shaurya.shopfront.data.db.MiscDao
 import com.shaurya.shopfront.data.net.Api

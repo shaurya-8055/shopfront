@@ -1,6 +1,7 @@
 package com.shaurya.shopfront.core
 
 import android.app.Activity
+import android.util.Log
 import androidx.annotation.Keep
 import com.shaurya.shopfront.data.db.AppDatabase
 import com.shaurya.shopfront.data.db.SyncStateEntity
@@ -26,6 +27,7 @@ object BenchmarkSeed {
     fun maybeSeed(activity: Activity) {
         val n = activity.intent?.getIntExtra("seed", 0) ?: 0
         if (n <= 0) return
+        if (!activity.packageName.endsWith(".benchmark")) { Log.e("BenchmarkSeed", "refusing to seed ${activity.packageName}"); return }
         val deps = EntryPointAccessors.fromApplication(activity.applicationContext, BenchmarkSeedDeps::class.java)
         runBlocking {
             val db = deps.db()
@@ -38,8 +40,8 @@ object BenchmarkSeed {
                 db.catalogDao().upsertCategories(plan.categories)
                 db.catalogDao().upsertProducts(plan.products)
                 db.catalogDao().upsertPhotos(plan.photos)
-                db.miscDao().setSyncState(SyncStateEntity(0, 1, System.currentTimeMillis()))
             }
+            db.miscDao().setSyncState(SyncStateEntity(0, 1, System.currentTimeMillis())) // refreshed on every seed launch
             deps.modes().set(Mode.DISPLAY)
         }
     }

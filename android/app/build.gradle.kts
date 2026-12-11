@@ -94,7 +94,19 @@ androidComponents {
     onVariants { v ->
         if (v.buildType in setOf("nonMinifiedRelease", "benchmarkRelease"))
             v.buildConfigFields?.put("BACKGROUND_SYNC", BuildConfigField("boolean", "false", "profile generator: no background sync"))
+        // Every seed-carrying variant: its own app id (installs beside the live app, never over it) and the DEBUG key,
+        // never the release key. The plugin's types copy `release`, so this is set here, on the variant.
+        if (v.buildType in setOf("benchmark", "nonMinifiedRelease", "benchmarkRelease")) {
+            v.applicationId.set("com.shaurya.shopfront.benchmark") // = defaultConfig applicationId + ".benchmark"
+            v.signingConfig.setConfig(android.signingConfigs.getByName("debug"))
+        }
     }
+}
+
+// Generated profile goes to src/main (app/src/main/generated/baselineProfiles/), so it is packaged into the
+// `benchmark` APK the macrobenchmarks measure, and into release.
+baselineProfile {
+    mergeIntoMain = true
 }
 
 kotlin {
