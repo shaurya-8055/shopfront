@@ -14,6 +14,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import java.util.UUID
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -26,7 +28,13 @@ import com.shaurya.shopfront.camera.BarcodeScanView
 private val QR_ONLY = intArrayOf(Barcode.FORMAT_QR_CODE)
 
 @Composable
-fun PairScreen(onCancel: () -> Unit, onPaired: () -> Unit = {}, vm: PairViewModel = hiltViewModel()) {
+fun PairScreen(
+    onCancel: () -> Unit,
+    onPaired: () -> Unit = {},
+    // A new key per visit (kept over rotation): "Pair again" must not meet the previous visit's Done.
+    visit: String = rememberSaveable { UUID.randomUUID().toString() },
+    vm: PairViewModel = hiltViewModel(key = visit),
+) {
     val stage by vm.stage.collectAsStateWithLifecycle()
     LaunchedEffect(stage) { if (stage == PairStage.Done) onPaired() }
     Surface(Modifier.fillMaxSize()) {

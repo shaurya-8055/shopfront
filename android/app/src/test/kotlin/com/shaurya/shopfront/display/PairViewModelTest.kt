@@ -67,14 +67,39 @@ class PairViewModelTest {
         assertEquals(PairStage.Done, v.stage.value)
     }
 
-    @Test fun rateLimitedCodeMayBeTriedAgain(): Unit = runBlocking {
+    private var clock = 0L
+    private fun timedVm() = PairViewModel({ sent += it; reply }, { finished += it }, { clock })
+
+    @Test fun rateLimitedDoesNotRedeemAgainWithinAMinute(): Unit = runBlocking {
         reply = http(429)
-        val v = vm()
+        val v = timedVm()
         v.onCode(qr())
         assertEquals(PairStage.Busy, v.stage.value)
+        repeat(50) { clock += 100; v.onCode(qr()) } // 5 s of camera frames
+        assertEquals(1, sent.size)
+        clock = 60_000
         reply = ApiResult.Ok(dto)
-        v.onCode(qr())
-        assertEquals(PairStage.Done, v.stage.value)
+        v.onCode(qr()) // not spent by a 429, and the cool-down is over
         assertEquals(2, sent.size)
+        assertEquals(PairStage.Done, v.stage.value)
+    }
+
+    @Test fun invalidReplyAlsoCoolsDownAndOtherCodesAreHeldToo(): Unit = runBlocking {
+        reply = http(422)
+        val v = timedVm()
+        v.onCode(qr())
+        assertEquals(PairStage.Invalid, v.stage.value)
+        v.onCode(qr("ZYXWVUTSRQPONMLKJIHGFE"))
+        assertEquals(1, sent.size)
+    }
+
+    @Test fun aNewVisitStartsScanningAndAcceptsAScan(): Unit = runBlocking {
+        val first = vm()
+        first.onCode(qr())
+        assertEquals(PairStage.Done, first.stage.value)
+        val second = vm() // "Pair again" builds a fresh view model per visit
+        assertEquals(PairStage.Scanning, second.stage.value)
+        second.onCode(qr("ZYXWVUTSRQPONMLKJIHGFE"))
+        assertEquals(PairStage.Done, second.stage.value)
     }
 }

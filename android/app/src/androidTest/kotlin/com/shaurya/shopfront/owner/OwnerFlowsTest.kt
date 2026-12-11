@@ -68,7 +68,7 @@ class OwnerFlowsTest {
             // A suspend fun may return its value directly. Anything else suspends for good: no network.
             if (m.name == "product" && row != null) Response.success(row) else COROUTINE_SUSPENDED
         } as Api
-        repo = CatalogRepository(db, api, RoomOutboxStore(db), { "A" }, {})
+        repo = CatalogRepository(db, api, RoomOutboxStore(db), { "A" }, {}, { "Me" })
         runBlocking {
             db.catalogDao().upsertCategories(listOf(CategoryEntity("c1", "Stationery", null, 0, "TILES", false, 1, false, "t", null, null)))
         }
@@ -111,18 +111,26 @@ class OwnerFlowsTest {
         )
     }
 
+    /** Room and flows load off the main thread: wait for the node before touching or asserting on it. */
+    private fun waitText(text: String) =
+        rule.waitUntil(timeoutMillis = 5_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+
     private fun openAttention() {
         rule.onNodeWithContentDescription(str(R.string.owner_attention_badge_desc, 1)).performClick()
     }
 
     @Test fun addingAProductWithoutPhotosShowsItAtOnceWhileOffline() {
         show()
+        waitText(str(R.string.owner_add_product))
         rule.onNodeWithText(str(R.string.owner_add_product)).performClick()
+        waitText(str(R.string.owner_name))
         rule.onNodeWithText(str(R.string.owner_name)).performTextInput("Gel pen")
+        waitText("Stationery") // the category chips come from Room
         rule.onNodeWithText("Stationery").performScrollTo().performClick()
         rule.onNodeWithText(str(R.string.owner_price)).performScrollTo().performTextInput("49.50")
         rule.onNodeWithText(str(R.string.owner_save)).performScrollTo().performClick()
-        rule.waitUntil(10_000) { rule.onAllNodesWithText("Gel pen").fetchSemanticsNodes().isNotEmpty() }
+        waitText("Gel pen")
+        waitText(Money.format(4950, SaleUnit.PIECE, false))
         rule.onNodeWithText(Money.format(4950, SaleUnit.PIECE, false)).assertExists()
         val queued = runBlocking { db.outboxDao().pending().mapNotNull { decodeOp(it.payload) } }
         assertEquals(4950L, (queued.single() as CreateProduct).body.pricePaise)
@@ -131,21 +139,26 @@ class OwnerFlowsTest {
     @Test fun priceChangesFromTheRowThroughTheSheet() {
         runBlocking { db.catalogDao().upsertProducts(listOf(product())) }
         show()
-        rule.waitUntil(10_000) { rule.onAllNodesWithText("Blue pen").fetchSemanticsNodes().isNotEmpty() }
+        waitText("Blue pen")
         rule.onNodeWithText("Blue pen").performClick()
+        waitText(str(R.string.price_hint))
         rule.onNodeWithText(str(R.string.price_hint)).performTextReplacement("60")
+        waitText(str(R.string.price_save))
         rule.onNodeWithText(str(R.string.price_save)).performClick()
         rule.waitUntil(10_000) { runBlocking { db.catalogDao().productById("P")?.pricePaise } == 6000L }
         val op = runBlocking { db.outboxDao().pending().single() }
         assertEquals(SetPrice("P", 6000, basePaise = 5000), decodeOp(op.payload))
+        assertEquals("Me", runBlocking { db.catalogDao().productById("P")!!.updatedByName }) // C9: the editor, not the previous one
     }
 
     @Test fun priceConflictReadsInIstAndSetMineRequeuesAgainstTheirPrice() {
         seedConflict()
         show()
-        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription1().isNotEmpty() }
+        rule.waitUntil(timeoutMillis = 5_000) { rule.onAllNodesWithContentDescription1().isNotEmpty() }
         openAttention()
+        waitText("Price was changed to ₹55 by Papa at 10:00. Keep ₹55 or set ₹60?")
         rule.onNodeWithText("Price was changed to ₹55 by Papa at 10:00. Keep ₹55 or set ₹60?").assertExists()
+        waitText("Set ₹60")
         rule.onNodeWithText("Set ₹60").performClick()
         rule.waitUntil(10_000) { runBlocking { db.outboxDao().attentionList().isEmpty() } }
         val queued = runBlocking { db.outboxDao().pending().single() }
@@ -156,8 +169,9 @@ class OwnerFlowsTest {
         seedConflict()
         serverRow = ProductDto("P", "c1", "Blue pen", null, null, 5500, "PIECE", null, null, null, null, false, false, 9, false, "2026-12-10T04:30:00Z", "u2", "Papa")
         show()
-        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription1().isNotEmpty() }
+        rule.waitUntil(timeoutMillis = 5_000) { rule.onAllNodesWithContentDescription1().isNotEmpty() }
         openAttention()
+        waitText("Keep ₹55")
         rule.onNodeWithText("Keep ₹55").performClick()
         rule.waitUntil(10_000) { runBlocking { db.outboxDao().attentionList().isEmpty() } }
         assertEquals(5500L, runBlocking { db.catalogDao().productById("P")!!.pricePaise })
@@ -170,12 +184,15 @@ class OwnerFlowsTest {
             db.outboxDao().insert(op.toEntry("opB", 0, "B"))
         }
         show()
-        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription1().isNotEmpty() }
+        rule.waitUntil(timeoutMillis = 5_000) { rule.onAllNodesWithContentDescription1().isNotEmpty() }
         openAttention()
+        waitText(str(R.string.attention_foreign, 1)) // the count is read off the main thread
         rule.onNodeWithText(str(R.string.attention_foreign, 1)).assertExists()
         rule.onNodeWithText(str(R.string.attention_discard_foreign)).performClick()
+        waitText(str(R.string.attention_confirm))
         rule.onNodeWithText(str(R.string.attention_confirm)).performClick()
-        rule.waitUntil(10_000) { runBlocking { db.outboxDao().pending().isEmpty() } }
+        rule.waitUntil(timeoutMillis = 5_000) { runBlocking { db.outboxDao().pending().isEmpty() } }
+        waitText(str(R.string.attention_empty))
         rule.onNodeWithText(str(R.string.attention_empty)).assertExists()
     }
 

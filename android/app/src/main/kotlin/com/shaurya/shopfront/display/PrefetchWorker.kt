@@ -10,6 +10,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import coil3.SingletonImageLoader
+import coil3.network.HttpException
 import coil3.request.CachePolicy
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
@@ -49,18 +50,22 @@ class PrefetchWorker @AssistedInject constructor(
                 .memoryCachePolicy(CachePolicy.DISABLED) // disk only
                 .size(Size(1, 1)) // no full-size decode
                 .build()
-            if (loader.execute(req) is ErrorResult) failed = true
+            val r = loader.execute(req)
+            // A 404 means the photo is gone from the server: nothing to fetch, not a failure.
+            if (r is ErrorResult && (r.throwable as? HttpException)?.response?.code != 404) failed = true
         }
-        return if (failed) Result.retry() else Result.success()
+        return if (failed && runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
     }
 
     companion object {
-        /** REPLACE: a newer sync may have added photos; already-cached ones are quick disk hits. */
+        private const val MAX_ATTEMPTS = 5
+
+        /** APPEND_OR_REPLACE: a newer sync may have added photos, so one more walk runs after the current one (cached photos are quick disk hits) without restarting it. */
         fun enqueue(context: Context) {
             val req = OneTimeWorkRequestBuilder<PrefetchWorker>()
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build()
-            WorkManager.getInstance(context).enqueueUniqueWork("prefetch", ExistingWorkPolicy.REPLACE, req)
+            WorkManager.getInstance(context).enqueueUniqueWork("prefetch", ExistingWorkPolicy.APPEND_OR_REPLACE, req)
         }
     }
 }

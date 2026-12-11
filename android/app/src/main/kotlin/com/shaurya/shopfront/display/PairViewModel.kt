@@ -25,6 +25,7 @@ import javax.inject.Inject
 
 enum class PairStage { Scanning, Working, Invalid, Rejected, Lost, Busy, Done }
 
+private const val COOL_MS = 60_000L
 private val CODE = Regex("[A-Za-z0-9_-]{22}")
 
 /** `{"v":1,"server":"…","code":"<22 base64url chars>"}` -> the code, or null if this is not a pairing QR. */
@@ -38,6 +39,7 @@ class PairViewModel(
     private val redeem: suspend (String) -> ApiResult<RedeemDto>,
     /** Stores the device, lifts the auth block and switches to display mode, in that order. */
     private val finish: suspend (RedeemDto) -> Unit,
+    private val now: () -> Long = { System.nanoTime() / 1_000_000 },
 ) : ViewModel() {
     @Inject constructor(api: Api, creds: CredentialStore, modes: ModeStore, sync: SyncResumer) : this(
         { call { api.redeem(RedeemBody(it)) } },
@@ -54,8 +56,12 @@ class PairViewModel(
     /** Codes already sent. redeem is not idempotent (C14): a sent code is never sent again, so a rescan of the same QR is ignored. */
     private val spent = HashSet<String>()
 
+    /** After a 429 or 422 the camera would otherwise call redeem on every frame, and the shop IP is rate limited. */
+    private var coolUntil = Long.MIN_VALUE
+
     fun onCode(raw: String) {
-        if (_stage.value == PairStage.Working || _stage.value == PairStage.Done) return
+        if (_stage.value == PairStage.Working || _stage.value == PairStage.Done) return // also dedupes a code in flight
+        if (now() < coolUntil) return
         val code = parsePairQr(raw) ?: run { _stage.value = PairStage.Invalid; return }
         if (code in spent) return
         _stage.value = PairStage.Working
@@ -67,8 +73,8 @@ class PairViewModel(
                 }
                 is ApiResult.Http -> when (r.status) {
                     404 -> { spent += code; PairStage.Rejected }
-                    429 -> PairStage.Busy // limited before the code was looked at: the same QR may be tried again
-                    422 -> PairStage.Invalid
+                    429 -> { coolUntil = now() + COOL_MS; PairStage.Busy } // not spent: the same QR may be tried after the pause
+                    422 -> { coolUntil = now() + COOL_MS; PairStage.Invalid }
                     else -> { spent += code; PairStage.Lost }
                 }
                 // Network error or timeout after sending, or an undecodable reply: the code may be used up already.

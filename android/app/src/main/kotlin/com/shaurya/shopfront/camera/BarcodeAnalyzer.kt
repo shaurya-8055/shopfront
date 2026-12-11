@@ -41,8 +41,10 @@ val RETAIL_FORMATS = intArrayOf(
 /** Saved barcodes must match this (server `store/catalog.go`), or the create/patch is refused with 422. */
 val BARCODE_PATTERN = Regex("[0-9A-Za-z-]{4,64}")
 
-/** Scans CameraX frames for [formats]; calls [onCode] (on the analysis thread) with each decoded value. Reusable: QR, front camera. */
+/** Scans CameraX frames for [formats]; calls [onCode] on the main thread (ML Kit task listeners) with each decoded value. Reusable: QR, front camera. */
 class BarcodeAnalyzer(formats: IntArray, private val onCode: (String) -> Unit) : ImageAnalysis.Analyzer {
+    init { require(formats.isNotEmpty()) { "at least one barcode format" } }
+
     private val scanner = BarcodeScanning.getClient(
         BarcodeScannerOptions.Builder().setBarcodeFormats(formats[0], *formats.drop(1).toIntArray()).build(),
     )
@@ -75,11 +77,15 @@ fun BarcodeScanView(
     val owner = LocalLifecycleOwner.current
     val latest by rememberUpdatedState(onCode)
     val previewView = remember { PreviewView(context) }
-    val executor = remember { Executors.newSingleThreadExecutor() }
-    val analyzer = remember(formats.toList()) { BarcodeAnalyzer(formats) { latest(it) } }
-    DisposableEffect(owner, front, analyzer) {
+    val formatKey = formats.toList()
+    // One effect owns everything it creates: on dispose it unbinds first, then closes the scanner and the executor.
+    DisposableEffect(owner, formatKey, front) {
+        val executor = Executors.newSingleThreadExecutor()
+        val analyzer = BarcodeAnalyzer(formats) { latest(it) }
         val future = ProcessCameraProvider.getInstance(context)
-        val bind = Runnable {
+        var disposed = false
+        future.addListener({
+            if (disposed) return@addListener
             val provider = future.get()
             val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
             val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
@@ -88,10 +94,13 @@ fun BarcodeScanView(
             provider.bindToLifecycle(
                 owner, if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis,
             )
+        }, ContextCompat.getMainExecutor(context))
+        onDispose {
+            disposed = true
+            if (future.isDone) future.get().unbindAll()
+            analyzer.close()
+            executor.shutdown()
         }
-        future.addListener(bind, ContextCompat.getMainExecutor(context))
-        onDispose { if (future.isDone) future.get().unbindAll() }
     }
-    DisposableEffect(Unit) { onDispose { executor.shutdown(); analyzer.close() } }
     AndroidView(factory = { previewView }, modifier = modifier)
 }

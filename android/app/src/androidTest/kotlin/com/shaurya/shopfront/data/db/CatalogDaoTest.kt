@@ -51,26 +51,26 @@ class CatalogDaoTest {
     private suspend fun names(q: String, hidden: Boolean = false) =
         dao.search(FtsQuery.from(q)!!, hidden).first().map { it.product.id }
 
-    @Test fun hindiSearch() = runBlocking {
+    @Test fun hindiSearch(): Unit = runBlocking {
         dao.upsertCategories(listOf(cat()))
         dao.upsertProducts(listOf(prod("p1", "Blue pen", hi = "नीला पेन"), prod("p2", "Notebook")))
         assertEquals(listOf("p1"), names("नीला"))
         assertEquals(listOf("p1"), names("पेन"))
     }
 
-    @Test fun partialEnglishWord() = runBlocking {
+    @Test fun partialEnglishWord(): Unit = runBlocking {
         dao.upsertCategories(listOf(cat()))
         dao.upsertProducts(listOf(prod("p1", "Gel pen"), prod("p2", "Notebook")))
         assertEquals(listOf("p1"), names("gel"))
     }
 
-    @Test fun aliasFindsProduct() = runBlocking {
+    @Test fun aliasFindsProduct(): Unit = runBlocking {
         dao.upsertCategories(listOf(cat()))
         dao.upsertProducts(listOf(prod("p1", "Notebook", aliases = "copy kapi")))
         assertEquals(listOf("p1"), names("copy"))
     }
 
-    @Test fun searchFollowsUpdatesAndSurvivesOddInput() = runBlocking {
+    @Test fun searchFollowsUpdatesAndSurvivesOddInput(): Unit = runBlocking {
         dao.upsertCategories(listOf(cat()))
         dao.upsertProducts(listOf(prod("p1", "Gel pen")))
         dao.upsertProducts(listOf(prod("p1", "Marker")))
@@ -79,7 +79,7 @@ class CatalogDaoTest {
         assertEquals(listOf("p1"), names("\"mark*\" ("))
     }
 
-    @Test fun hiddenExcludedFromDisplayQueries() = runBlocking {
+    @Test fun hiddenExcludedFromDisplayQueries(): Unit = runBlocking {
         dao.upsertCategories(listOf(cat("c1"), cat("ch", hidden = true), cat("cd", deleted = true)))
         dao.upsertProducts(listOf(
             prod("shown", "Pen alpha"),
@@ -94,7 +94,7 @@ class CatalogDaoTest {
         assertEquals(setOf("c1", "ch"), dao.categories(true).first().map { it.id }.toSet())
     }
 
-    @Test fun tombstoneRemovesFromEveryQuery() = runBlocking {
+    @Test fun tombstoneRemovesFromEveryQuery(): Unit = runBlocking {
         dao.upsertCategories(listOf(cat()))
         dao.upsertProducts(listOf(prod("p1", "Gel pen", featured = true, barcode = "12345")))
         dao.upsertPhotos(listOf(photo("ph1", "p1")))
@@ -109,7 +109,7 @@ class CatalogDaoTest {
         assertTrue(dao.categories(true).first().isEmpty())
     }
 
-    @Test fun photosOfDeletedProductsAndDeletedPhotosAreLeftOut() = runBlocking {
+    @Test fun photosOfDeletedProductsAndDeletedPhotosAreLeftOut(): Unit = runBlocking {
         dao.upsertCategories(listOf(cat()))
         dao.upsertProducts(listOf(prod("live", "Live"), prod("dead", "Dead", deleted = true)))
         dao.upsertPhotos(listOf(
@@ -122,14 +122,14 @@ class CatalogDaoTest {
         assertEquals("ta", cover.coverThumb)
     }
 
-    @Test fun productWithoutCoverHasNullCover() = runBlocking {
+    @Test fun productWithoutCoverHasNullCover(): Unit = runBlocking {
         dao.upsertCategories(listOf(cat()))
         dao.upsertProducts(listOf(prod("p1", "Pen")))
         assertNull(dao.search("pen*", false).first().single().coverThumb)
         assertNotNull(dao.product("p1").first())
     }
 
-    @Test fun twoPositionZeroPhotosGiveOneRow() = runBlocking {
+    @Test fun twoPositionZeroPhotosGiveOneRow(): Unit = runBlocking {
         dao.upsertCategories(listOf(cat()))
         dao.upsertProducts(listOf(prod("p1", "Pen")))
         dao.upsertPhotos(listOf(photo("a", "p1", 0, created = "2"), photo("b", "p1", 0, created = "1")))
@@ -139,21 +139,21 @@ class CatalogDaoTest {
         assertEquals(1, (load(null, false) as PagingSource.LoadResult.Page).data.size)
     }
 
-    @Test fun deletedPositionZeroFallsBackToNextPhoto() = runBlocking {
+    @Test fun deletedPositionZeroFallsBackToNextPhoto(): Unit = runBlocking {
         dao.upsertCategories(listOf(cat()))
         dao.upsertProducts(listOf(prod("p1", "Pen")))
         dao.upsertPhotos(listOf(photo("a", "p1", 0, deleted = true), photo("b", "p1", 1)))
         assertEquals("tb", dao.search("pen*", false).first().single().coverThumb)
     }
 
-    @Test fun barcodeHonoursHiddenRule() = runBlocking {
+    @Test fun barcodeHonoursHiddenRule(): Unit = runBlocking {
         dao.upsertCategories(listOf(cat()))
         dao.upsertProducts(listOf(prod("p1", "Pen", barcode = "1111", hidden = true)))
         assertNull(dao.byBarcode("1111", false))
         assertEquals("p1", dao.byBarcode("1111", true)!!.id)
     }
 
-    @Test fun nameOrderIsCaseInsensitive() = runBlocking {
+    @Test fun nameOrderIsCaseInsensitive(): Unit = runBlocking {
         dao.upsertCategories(listOf(cat()))
         dao.upsertProducts(listOf(prod("1", "banana"), prod("2", "Apple"), prod("3", "cherry")))
         val page = load(null, false) as PagingSource.LoadResult.Page
@@ -163,7 +163,7 @@ class CatalogDaoTest {
     private suspend fun load(cat: String?, hidden: Boolean, size: Int = 2000) =
         dao.pagingProducts(cat, hidden).load(PagingSource.LoadParams.Refresh(null, size, false))
 
-    @Test fun pagingReturns1000InNameOrder() = runBlocking {
+    @Test fun pagingReturns1000InNameOrder(): Unit = runBlocking {
         dao.upsertCategories(listOf(cat()))
         dao.upsertProducts((0 until 1000).shuffled().map { prod("p$it", "Item %04d".format(it)) })
         val all = mutableListOf<String>()
@@ -184,7 +184,7 @@ class CatalogDaoTest {
         assertTrue(filtered.data.isEmpty())
     }
 
-    @Test fun outboxOrderAndPendingIds() = runBlocking {
+    @Test fun outboxOrderAndPendingIds(): Unit = runBlocking {
         fun op(id: String, entity: String, product: String?) = OutboxEntity(
             opId = id, type = "T", entityId = entity, productId = product, payload = "{}", attempts = 0, createdAt = 1,
         )
@@ -197,7 +197,7 @@ class CatalogDaoTest {
         assertEquals(listOf("o2", "o3"), outbox.pending().map { it.opId })
     }
 
-    @Test fun attention() = runBlocking {
+    @Test fun attention(): Unit = runBlocking {
         outbox.insertAttention(AttentionEntity("o1", "T", "e1", "p1", "bad", "{}", "{\"x\":1}", 1))
         outbox.insertAttention(AttentionEntity("o2", "T", "e2", null, "bad", "{}", "{}", 2))
         assertEquals(2, outbox.attention().first().size)
@@ -207,7 +207,7 @@ class CatalogDaoTest {
         assertEquals(1, outbox.attention().first().size)
     }
 
-    @Test fun deferredKeepsHigherSeq() = runBlocking {
+    @Test fun deferredKeepsHigherSeq(): Unit = runBlocking {
         misc.upsertDeferred(DeferredChangeEntity("product", "p1", 5, "five"))
         misc.upsertDeferred(DeferredChangeEntity("product", "p1", 3, "three"))
         assertEquals("five", misc.deferredFor(listOf("p1")).single().json)
@@ -217,7 +217,7 @@ class CatalogDaoTest {
         assertTrue(misc.deferredFor(listOf("p1")).isEmpty())
     }
 
-    @Test fun tapBatchBulkHistoryAndSyncState() = runBlocking {
+    @Test fun tapBatchBulkHistoryAndSyncState(): Unit = runBlocking {
         misc.insertTapBatch(TapBatchEntity("k1", "[]", 1))
         assertEquals(listOf("k1"), misc.allTapBatches().map { it.batchKey })
         misc.deleteTapBatch("k1")

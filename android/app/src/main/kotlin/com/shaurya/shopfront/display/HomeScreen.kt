@@ -97,7 +97,7 @@ fun HomeScreen(
                 if (onScan != null) Button(onClick = onScan, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.display_scan)) }
                 LanguageToggle(onToggleLanguage)
             }
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyRow(Modifier.testTag("chips"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
                     FilterChip(selected == null, { onSelect(null) }, { Text(stringResource(R.string.display_all)) }, Modifier.heightIn(min = 56.dp))
                 }
@@ -110,7 +110,7 @@ fun HomeScreen(
                 columns = if (priceList) GridCells.Fixed(2) else GridCells.Adaptive(200.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().testTag("grid"),
             ) {
                 if (showFeatured) {
                     item(span = { GridItemSpan(maxLineSpan) }) {

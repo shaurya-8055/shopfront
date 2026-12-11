@@ -40,6 +40,7 @@ abstract class MiscDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun insertBulk(row: BulkHistoryEntity)
     @Query("SELECT * FROM bulk_history WHERE created_at >= :since ORDER BY created_at DESC")
     abstract fun recentBulks(since: Long): Flow<List<BulkHistoryEntity>>
+    @Query("DELETE FROM bulk_history WHERE created_at < :before") abstract suspend fun purgeBulks(before: Long)
     @Query("DELETE FROM bulk_history WHERE bulk_id = :bulkId") abstract suspend fun deleteBulk(bulkId: String)
 
     // sync state

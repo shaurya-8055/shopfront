@@ -24,7 +24,7 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
@@ -77,6 +77,8 @@ class ProductEditViewModel @Inject constructor(private val data: ProductEditData
     /** Set when a scanned code belongs to another product: the screen opens it instead. */
     var openProduct by mutableStateOf<String?>(null); private set
     var saved by mutableStateOf(false); private set
+    /** Set when a photo add failed; the screen shows it. */
+    var error by mutableStateOf<String?>(null); private set
     var saving by mutableStateOf(false); private set
 
     val categories: StateFlow<List<CategoryEntity>> =
@@ -94,11 +96,12 @@ class ProductEditViewModel @Inject constructor(private val data: ProductEditData
         loaded = true
         if (id == null) return
         viewModelScope.launch {
-            val row = data.product(id).first() ?: return@launch
-            original = row.product
-            isNew = false
-            photos = row.photos
-            form = row.product.toForm()
+            // Photos keep flowing in (an add, or a sync) so the slot count never goes stale; the form fills once.
+            data.product(id).collect { row ->
+                if (row == null) return@collect
+                if (original == null) { original = row.product; isNew = false; form = row.product.toForm() }
+                photos = row.photos
+            }
         }
     }
 
@@ -119,15 +122,18 @@ class ProductEditViewModel @Inject constructor(private val data: ProductEditData
         }
     }
 
-    fun onShots(new: List<ProcessedShot>) {
-        val id = original?.id
-        val room = MAX_PHOTOS - (if (id == null) shots.size else photos.size)
-        val take = new.take(room.coerceAtLeast(0))
-        if (take.isEmpty()) return
-        if (id == null) shots = shots + take else viewModelScope.launch { data.addPhotos(id, take) }
-    }
+    /** The repository places a new photo at max position + 1 (a gap left by a delete is not reused), at most 4 positions. */
+    val photoRoom get() = if (isNew) MAX_PHOTOS - shots.size else MAX_PHOTOS - ((photos.maxOfOrNull { it.position } ?: -1) + 1)
 
-    val photoRoom get() = MAX_PHOTOS - (if (isNew) shots.size else photos.size)
+    fun onShots(new: List<ProcessedShot>) {
+        val take = new.take(photoRoom.coerceAtLeast(0))
+        if (take.isEmpty()) return
+        val id = original?.id
+        if (id == null) { shots = shots + take; return }
+        viewModelScope.launch {
+            try { data.addPhotos(id, take) } catch (e: CancellationException) { throw e } catch (e: Exception) { error = e.message ?: "photo" }
+        }
+    }
 
     fun save() {
         if (!canSave) return

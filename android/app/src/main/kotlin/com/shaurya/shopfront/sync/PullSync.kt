@@ -6,10 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
-import android.content.Context
 import com.shaurya.shopfront.data.CredentialStore
-import com.shaurya.shopfront.display.PrefetchWorker
-import dagger.hilt.android.qualifiers.ApplicationContext
 import com.shaurya.shopfront.data.db.MiscDao
 import com.shaurya.shopfront.data.net.Api
 import com.shaurya.shopfront.data.net.ApiResult
@@ -53,14 +50,12 @@ class PullSync(
     private val block: AuthBlock,
     private val hasToken: suspend () -> Boolean,
     private val now: () -> Long = System::currentTimeMillis,
-    /** Called after a clean pull that changed rows (display mode prefetches photos). */
-    private val onChanged: () -> Unit = {},
 ) {
-    @Inject constructor(
-        api: Api, applier: ChangeApplier, misc: MiscDao, block: AuthBlock, creds: CredentialStore,
-        @ApplicationContext context: Context,
-    ) : this(api, applier, misc, block, { creds.ready(); creds.currentToken() != null }, System::currentTimeMillis,
-        { PrefetchWorker.enqueue(context) })
+    @Inject constructor(api: Api, applier: ChangeApplier, misc: MiscDao, block: AuthBlock, creds: CredentialStore) :
+        this(api, applier, misc, block, { creds.ready(); creds.currentToken() != null })
+
+    /** Set by the app after a clean pull that changed rows (display mode prefetches photos). Sync knows nothing of who listens. */
+    @Volatile var onChanged: suspend () -> Unit = {}
 
     private val lock = Mutex() // the 2-min loop, pullNow and the worker never run two pulls at once
 

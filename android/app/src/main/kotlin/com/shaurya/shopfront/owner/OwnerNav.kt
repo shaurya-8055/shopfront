@@ -2,12 +2,25 @@ package com.shaurya.shopfront.owner
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.shaurya.shopfront.owner.admin.AdminGateViewModel
+import com.shaurya.shopfront.owner.admin.AdminHome
+import com.shaurya.shopfront.owner.admin.BulkPriceScreen
+import com.shaurya.shopfront.owner.admin.BulkPriceViewModel
+import com.shaurya.shopfront.owner.admin.DevicesScreen
+import com.shaurya.shopfront.owner.admin.DevicesViewModel
+import com.shaurya.shopfront.owner.admin.StatsScreen
+import com.shaurya.shopfront.owner.admin.StatsViewModel
+import com.shaurya.shopfront.owner.admin.UsersScreen
+import com.shaurya.shopfront.owner.admin.UsersViewModel
+import com.shaurya.shopfront.owner.admin.isAdmin
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shaurya.shopfront.owner.attention.AttentionScreen
 import com.shaurya.shopfront.owner.attention.AttentionViewModel
 import com.shaurya.shopfront.owner.catalog.CatalogScreen
@@ -26,6 +39,11 @@ sealed class Route(val key: String) {
     data class CategoryEdit(val categoryId: String?) : Route("category/${categoryId.orEmpty()}")
     data class PriceHistory(val productId: String) : Route("history/$productId")
     data object Attention : Route("attention")
+    data object Admin : Route("admin")
+    data object AdminBulk : Route("adminbulk")
+    data object AdminUsers : Route("adminusers")
+    data object AdminDevices : Route("admindevices")
+    data object AdminStats : Route("adminstats")
 
     companion object {
         fun parse(entry: String): Route {
@@ -35,6 +53,11 @@ sealed class Route(val key: String) {
                 "category" -> CategoryEdit(arg)
                 "history" -> PriceHistory(arg ?: "")
                 "attention" -> Attention
+                "admin" -> Admin
+                "adminbulk" -> AdminBulk
+                "adminusers" -> AdminUsers
+                "admindevices" -> AdminDevices
+                "adminstats" -> AdminStats
                 else -> Catalog
             }
         }
@@ -50,7 +73,11 @@ fun OwnerNav(
     editVm: @Composable (String) -> ProductEditViewModel = { hiltViewModel(key = it) },
     categoryVm: @Composable (String) -> CategoryEditViewModel = { hiltViewModel(key = it) },
     historyVm: @Composable () -> PriceHistoryViewModel = { hiltViewModel() },
+    gateVm: AdminGateViewModel = hiltViewModel(),
 ) {
+    val creds = gateVm.state.collectAsStateWithLifecycle().value
+    val credsLoaded = creds != null // until then we cannot tell, so a restored admin route is neither shown nor popped
+    val admin = isAdmin(creds)
     var stack by rememberSaveable { mutableStateOf(listOf(Route.Catalog.key)) }
     var visits by rememberSaveable { mutableIntStateOf(0) }
     fun entry(r: Route) = "${r.key}#${visits++}"
@@ -68,10 +95,21 @@ fun OwnerNav(
             onHistory = { push(Route.PriceHistory(it)) },
             onAttention = { push(Route.Attention) },
             onCategory = { push(Route.CategoryEdit(it)) },
+            onAdmin = if (admin) ({ push(Route.Admin) }) else null,
         )
         is Route.ProductEdit -> ProductEditScreen(editVm(top), r.productId, onClose = ::pop, onOpenProduct = { replaceTop(Route.ProductEdit(it)) })
         is Route.CategoryEdit -> CategoryEditScreen(categoryVm(top), r.categoryId, onClose = ::pop)
         is Route.PriceHistory -> PriceHistoryScreen(historyVm(), r.productId, onBack = ::pop)
         Route.Attention -> AttentionScreen(attentionVm, onBack = ::pop)
+        // Admin screens: once credentials have loaded, a non-admin who lands here is sent back (the server also refuses them).
+        Route.Admin, Route.AdminBulk, Route.AdminUsers, Route.AdminDevices, Route.AdminStats -> if (!admin) {
+            LaunchedEffect(top, credsLoaded) { if (credsLoaded) pop() }
+        } else when (r) {
+            Route.Admin -> AdminHome(::pop, { push(Route.AdminBulk) }, { push(Route.AdminUsers) }, { push(Route.AdminDevices) }, { push(Route.AdminStats) })
+            Route.AdminBulk -> BulkPriceScreen(hiltViewModel<BulkPriceViewModel>(key = top), ::pop)
+            Route.AdminUsers -> UsersScreen(hiltViewModel<UsersViewModel>(key = top), ::pop)
+            Route.AdminDevices -> DevicesScreen(hiltViewModel<DevicesViewModel>(key = top), ::pop)
+            else -> StatsScreen(hiltViewModel<StatsViewModel>(key = top), ::pop)
+        }
     }
 }

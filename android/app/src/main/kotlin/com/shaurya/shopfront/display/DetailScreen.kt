@@ -80,11 +80,13 @@ private fun ZoomableImage(photo: PhotoEntity, name: String) {
         scale = (scale * zoom).coerceIn(1f, 4f)
         offset = if (scale == 1f) Offset.Zero else offset + pan
     }
-    ProductImage(
-        sha = if (scale > 1.05f) photo.shaFull else photo.shaMedium,
-        contentDescription = name,
-        modifier = Modifier.fillMaxSize()
+    // The medium photo stays underneath: if the full one is not cached and the network is off, zoom never goes blank.
+    Box(
+        Modifier.fillMaxSize()
             .transformable(state, canPan = { scale > 1f })
             .graphicsLayer(scaleX = scale, scaleY = scale, translationX = offset.x, translationY = offset.y),
-    )
+    ) {
+        ProductImage(photo.shaMedium, name, Modifier.fillMaxSize())
+        if (scale > 1.05f) ProductImage(photo.shaFull, name, Modifier.fillMaxSize())
+    }
 }

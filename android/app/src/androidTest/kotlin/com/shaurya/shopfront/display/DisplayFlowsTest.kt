@@ -7,6 +7,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -96,76 +99,83 @@ class DisplayFlowsTest {
         rule.setContent { ShopfrontTheme { DisplayNav(vm, now = { clock }, onToggleLanguage = {}) } }
     }
 
-    private fun waitForText(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    // Size-proof helpers: a phone-sized emulator shows only a few grid items, so every item is scrolled to first.
+    private fun revealed(text: String, container: String): Boolean = try {
+        rule.onNodeWithTag(container).performScrollToNode(hasText(text))
+        true
+    } catch (_: AssertionError) {
+        false
+    } catch (_: IllegalStateException) {
+        false
+    }
+    private fun waitForItem(text: String, container: String = "grid") = rule.waitUntil(10_000) { revealed(text, container) }
     private fun waitForTag(tag: String, present: Boolean = true) =
         rule.waitUntil(10_000) { rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() == present }
-    private fun waitGone(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
+    private fun waitText(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    private fun openNotebook() {
+        waitForItem("Notebook")
+        rule.onNodeWithText("Notebook").performClick()
+        waitForTag("detail")
+    }
 
     @Test fun homeShowsCategoriesAndProducts(): Unit = runBlocking {
         seed()
         show()
-        waitForText("Stationery")
-        waitForText("Rates")
-        waitForText("Blue pen")
-        waitForText("Notebook")
-        rule.onAllNodesWithTag("featured").assertCountEquals(1) // Gold marker
+        waitForItem("Stationery", "chips")
+        waitForItem("Rates", "chips")
+        waitForItem("Blue pen")
+        waitForItem("Notebook")
+        rule.waitUntil(10_000) { rule.onAllNodesWithTag("featured").fetchSemanticsNodes().size == 1 } // Gold marker
     }
 
     @Test fun searchingPenFilters(): Unit = runBlocking {
         seed()
         show()
-        waitForText("Notebook")
+        waitForItem("Notebook")
         rule.onNode(hasSetTextAction()).performTextInput("pen")
-        waitGone("Notebook")
-        waitForText("Blue pen")
-        waitForText("Pencil")
+        rule.waitUntil(10_000) { revealed("Pencil", "grid") && !revealed("Notebook", "grid") }
+        waitForItem("Blue pen")
     }
 
     @Test fun tappingAProductOpensDetail(): Unit = runBlocking {
         seed()
         show()
-        waitForText("Notebook")
-        rule.onNodeWithText("Notebook").performClick()
-        waitForTag("detail")
-        waitForText(str(R.string.display_ask_counter))
-        waitForText(str(R.string.display_mrp, "₹60")) // MRP above the price is shown
+        openNotebook()
+        waitText(str(R.string.display_ask_counter))
+        waitText(str(R.string.display_mrp, "₹60")) // MRP above the price is shown
     }
 
     @Test fun sixtySecondsIdleOnDetailReturnsHome(): Unit = runBlocking {
         seed()
         show()
-        waitForText("Notebook")
-        rule.onNodeWithText("Notebook").performClick()
-        waitForTag("detail")
+        openNotebook()
         clock += 61_000
         waitForTag("detail", present = false)
         rule.onAllNodesWithTag("slideshow").assertCountEquals(0)
-        waitForText("Blue pen")
+        waitForItem("Blue pen")
     }
 
     @Test fun ninetySecondsIdleShowsSlideshowAndATouchReturnsHome(): Unit = runBlocking {
         seed()
         show()
-        waitForText("Notebook")
-        rule.onNodeWithText("Notebook").performClick()
-        waitForTag("detail")
+        openNotebook()
         clock += 91_000
         waitForTag("slideshow")
         waitForTag("detail", present = false)
         rule.onRoot().performTouchInput { click() }
         waitForTag("slideshow", present = false)
-        waitForText("Blue pen")
+        waitForItem("Blue pen")
     }
 
     @Test fun priceListCategoryRendersRowsNotTiles(): Unit = runBlocking {
         seed()
         show()
-        waitForText("Rates")
+        waitForItem("Rates", "chips")
         rule.onNodeWithText("Rates").performClick()
         waitForTag("row")
         rule.onAllNodesWithTag("tile").assertCountEquals(0)
-        waitForText("₹120")
-        waitForText("Chart paper")
+        waitForItem("₹120")
+        waitForItem("Chart paper")
     }
 
     @Test fun lastUpdatedChipShowsOnlyWhenOlderThan30Minutes(): Unit = runBlocking {
@@ -177,7 +187,7 @@ class DisplayFlowsTest {
     @Test fun lastUpdatedChipHiddenAt29MinutesThenAppearsAt31(): Unit = runBlocking {
         seed(lastSuccessMinutesAgo = 29)
         show()
-        waitForText("Notebook")
+        waitForItem("Notebook")
         rule.waitForIdle()
         assertEquals(0, chipCount())
         clock += 2 * 60_000 // now 31 min old: proves the value was loaded and was only hidden for being fresh
@@ -233,9 +243,7 @@ class DisplayFlowsTest {
         val vm = DisplayViewModel(db.catalogDao(), db.miscDao(), TapCounter(RoomTapStore(db.miscDao())))
         val restore = StateRestorationTester(rule)
         restore.setContent { ShopfrontTheme { DisplayNav(vm, now = { clock }, onToggleLanguage = {}) } }
-        waitForText("Notebook")
-        rule.onNodeWithText("Notebook").performClick()
-        waitForTag("detail")
+        openNotebook()
         rule.waitUntil(10_000) { runBlocking { db.miscDao().tapCounts() }.isNotEmpty() }
         restore.emulateSavedInstanceStateRestore()
         waitForTag("detail") // openId was restored: Detail is showing again

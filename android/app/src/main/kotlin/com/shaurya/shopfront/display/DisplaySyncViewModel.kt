@@ -40,7 +40,13 @@ class DisplaySyncViewModel @Inject constructor(
     val state: StateFlow<FirstSync> = _state
     val blocked: Flow<Boolean> = block.blocked
 
-    init { run() }
+    init {
+        run()
+        // A background sync (loop, worker, re-sync) may succeed while the Failed screen is up: move on.
+        viewModelScope.launch {
+            misc.syncStateFlow().collect { if (it?.lastSuccessAt != null) _state.value = FirstSync.Done }
+        }
+    }
 
     /** Also the retry button, and the re-run after re-pairing. A tablet that has synced once is `Done` straight away (offline start). */
     fun run() {
