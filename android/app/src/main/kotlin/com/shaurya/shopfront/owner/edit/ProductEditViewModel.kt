@@ -42,6 +42,7 @@ interface ProductEditData {
     suspend fun patchProduct(id: String, patch: JsonObject)
     suspend fun setPrice(id: String, newPaise: Long)
     suspend fun addPhotos(id: String, shots: List<ProcessedShot>)
+    suspend fun deletePhoto(photoId: String)
 }
 
 class RepoEditData @Inject constructor(private val dao: CatalogDao, private val repo: CatalogRepository) : ProductEditData {
@@ -55,6 +56,7 @@ class RepoEditData @Inject constructor(private val dao: CatalogDao, private val 
     override suspend fun patchProduct(id: String, patch: JsonObject) = repo.patchProduct(id, patch)
     override suspend fun setPrice(id: String, newPaise: Long) = repo.setPrice(id, newPaise)
     override suspend fun addPhotos(id: String, shots: List<ProcessedShot>) = repo.addPhotos(id, shots)
+    override suspend fun deletePhoto(photoId: String) = repo.deletePhoto(photoId)
 }
 
 @Module @InstallIn(SingletonComponent::class)
@@ -122,8 +124,8 @@ class ProductEditViewModel @Inject constructor(private val data: ProductEditData
         }
     }
 
-    /** The repository places a new photo at max position + 1 (a gap left by a delete is not reused), at most 4 positions. */
-    val photoRoom get() = if (isNew) MAX_PHOTOS - shots.size else MAX_PHOTOS - ((photos.maxOfOrNull { it.position } ?: -1) + 1)
+    /** The repository puts a new photo in the lowest free position, so a removed photo frees its slot. */
+    val photoRoom get() = MAX_PHOTOS - if (isNew) shots.size else photos.size
 
     fun onShots(new: List<ProcessedShot>) {
         val take = new.take(photoRoom.coerceAtLeast(0))
@@ -132,6 +134,12 @@ class ProductEditViewModel @Inject constructor(private val data: ProductEditData
         if (id == null) { shots = shots + take; return }
         viewModelScope.launch {
             try { data.addPhotos(id, take) } catch (e: CancellationException) { throw e } catch (e: Exception) { error = e.message ?: "photo" }
+        }
+    }
+
+    fun removePhoto(photoId: String) {
+        viewModelScope.launch {
+            try { data.deletePhoto(photoId) } catch (e: CancellationException) { throw e } catch (e: Exception) { error = e.message ?: "photo" }
         }
     }
 

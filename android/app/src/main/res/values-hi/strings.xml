@@ -96,6 +96,8 @@
     <string name="owner_hide">दुकान के डिस्प्ले से छिपाएँ</string>
     <string name="owner_photos_count">4 में से %1$d फ़ोटो</string>
     <string name="owner_add_photos">फ़ोटो जोड़ें</string>
+    <string name="owner_photo_remove">हटाएँ</string>
+    <string name="owner_photo_remove_q">फ़ोटो हटाएँ?</string>
     <string name="owner_save">सेव करें</string>
     <string name="owner_cancel">रद्द करें</string>
     <string name="owner_back">वापस</string>

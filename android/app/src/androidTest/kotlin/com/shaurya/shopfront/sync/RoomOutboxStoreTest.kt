@@ -28,6 +28,7 @@ class RoomOutboxStoreTest {
     private lateinit var db: AppDatabase
     private lateinit var store: RoomOutboxStore
     private lateinit var repo: CatalogRepository
+    private lateinit var api: Api
     private var actor: String? = "A"
     private var kicks = 0
     private val dir by lazy { InstrumentationRegistry.getInstrumentation().targetContext.cacheDir }
@@ -36,7 +37,7 @@ class RoomOutboxStoreTest {
         db = Room.inMemoryDatabaseBuilder(InstrumentationRegistry.getInstrumentation().targetContext, AppDatabase::class.java).build()
         store = RoomOutboxStore(db)
         // The drops under test never call the API; any call fails loudly.
-        val api = Proxy.newProxyInstance(Api::class.java.classLoader, arrayOf(Api::class.java)) { _, m, _ -> error("unexpected ${m.name}") } as Api
+        api = Proxy.newProxyInstance(Api::class.java.classLoader, arrayOf(Api::class.java)) { _, m, _ -> error("unexpected ${m.name}") } as Api
         repo = CatalogRepository(db, api, store, { actor }, { kicks++ })
     }
 
@@ -118,6 +119,30 @@ class RoomOutboxStoreTest {
         store.insert(AddPhoto("ph", "P", 0, "s1", "s1", "s1", 1, 1).toEntry("add", 0, "A"))
         store.toAttention(store.pending().first(), attention(up, "validation"))
         assertTrue(repo.discardAttention("up"))
+        assertTrue(store.pending().isEmpty())
+        assertEquals(0, db.catalogDao().livePhotoCount("P"))
+        assertFalse(f.exists())
+    }
+
+    @Test fun deletingASyncedPhotoTombstonesItQueuesOneDeleteAndSweepsItsFiles(): Unit = runBlocking {
+        val f = File(dir, "shaD.webp").apply { writeText("x") }
+        val shared = File(dir, "shaShared.webp").apply { writeText("x") }
+        db.catalogDao().upsertPhotos(listOf(photo("ph", "P", "shaD").copy(shaFull = "shaShared"), photo("other", "Q", "shaShared")))
+        val repo = CatalogRepository(db, api, store, { actor }, { kicks++ }, photosDir = dir)
+        repo.deletePhoto("ph")
+        assertEquals(listOf("DeletePhoto"), store.pending().map { it.type })
+        assertEquals(0, db.catalogDao().livePhotoCount("P"))
+        assertFalse(f.exists())
+        assertTrue(shared.exists()) // another live row still names it
+        shared.delete()
+    }
+
+    @Test fun deletingAPhotoWhoseAddIsStillQueuedCancelsItAndQueuesNothing(): Unit = runBlocking {
+        val f = File(dir, "s2.webp").apply { writeText("x") }
+        db.catalogDao().upsertPhotos(listOf(photo("ph", "P", "s2")))
+        store.insert(UploadMedia("s2", f.path, "P").toEntry("up", 0, "A"))
+        store.insert(AddPhoto("ph", "P", 0, "s2", "s2", "s2", 1, 1).toEntry("add", 0, "A"))
+        repo.deletePhoto("ph")
         assertTrue(store.pending().isEmpty())
         assertEquals(0, db.catalogDao().livePhotoCount("P"))
         assertFalse(f.exists())

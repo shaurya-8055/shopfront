@@ -49,11 +49,17 @@ class ProductEditViewModelTest {
         override suspend fun addPhotos(id: String, shots: List<ProcessedShot>) {
             if (failAdd) error("repository refused")
             val cur = state.value!!
-            // like the repository: max live position + 1, at most 4 positions
-            var pos = (cur.photos.maxOfOrNull { it.position } ?: -1) + 1
-            require(pos + shots.size <= 4) { "a product holds at most 4 photos" }
+            // like the repository: the lowest free positions, at most 4
+            val free = (0 until 4) - cur.photos.map { it.position }.toSet()
+            require(shots.size <= free.size) { "a product holds at most 4 photos" }
             photos += shots
-            state.value = cur.copy(photos = cur.photos + shots.map { photo(pos++) })
+            state.value = cur.copy(photos = cur.photos + shots.indices.map { photo(free[it]) })
+        }
+        val deleted = mutableListOf<String>()
+        override suspend fun deletePhoto(photoId: String) {
+            deleted += photoId
+            val cur = state.value!!
+            state.value = cur.copy(photos = cur.photos.filter { it.id != photoId })
         }
     }
 
@@ -159,14 +165,17 @@ class ProductEditViewModelTest {
         assertNull(v.error)
     }
 
-    @Test fun aGapInPositionsLeavesNoSlotsAndNeverCrashes() {
+    @Test fun removingAPhotoFreesItsSlotSoAddingWorksAgain() {
         val f = Fake(existing = product())
-        f.state.value = f.state.value!!.copy(photos = listOf(photo(0), photo(3))) // max position 3: the repository would place at 4
+        f.state.value = f.state.value!!.copy(photos = List(4) { photo(it) })
         val v = vm(f, "P1")
         assertEquals(0, v.photoRoom)
+        v.removePhoto("ph1") // a middle one: positions 0, 2, 3 remain
+        assertEquals(listOf("ph1"), f.deleted)
+        assertEquals(3, v.photos.size)
+        assertEquals(1, v.photoRoom)
         v.onShots(listOf(shot()))
-        assertTrue(f.photos.isEmpty())
-        assertNull(v.error)
+        assertEquals(1, f.photos.size)
     }
 
     @Test fun aRepositoryFailureShowsAMessageInsteadOfCrashing() {
