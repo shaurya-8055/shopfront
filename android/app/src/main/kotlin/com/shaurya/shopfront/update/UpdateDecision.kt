@@ -12,9 +12,10 @@ object UpdateDecision {
     /** [latest] null (nothing published, or never fetched) means nothing to do. */
     fun decide(installed: Long, latest: AppLatestDto?): Decision = when {
         latest == null -> Decision.None
+        // First: a malformed feed (old version, huge min) can never downgrade or block the app.
+        latest.versionCode <= installed -> Decision.None
         installed < latest.minSupportedVersionCode -> Decision.Required
-        installed < latest.versionCode -> Decision.Optional
-        else -> Decision.None
+        else -> Decision.Optional
     }
 }
 

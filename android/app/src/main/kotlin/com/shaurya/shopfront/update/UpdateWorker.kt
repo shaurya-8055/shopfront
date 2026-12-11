@@ -41,37 +41,29 @@ interface UpdateDeps {
 class UpdateWorker(private val ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val d = EntryPointAccessors.fromApplication(ctx, UpdateDeps::class.java)
-        val force = inputData.getBoolean(KEY_FORCE, false)
-        val now = ZonedDateTime.now(IST)
-        val hours = d.hours().hours.first()
-        if (!force && !UpdateGate.nightlyDue(now, hours, d.store().lastNight())) return Result.success()
-        val night = UpdateGate.nightKey(now, hours)
-
-        val feed = when (val f = d.checker().fetch()) {
-            Fetch.Retry -> return Result.retry()
-            Fetch.Skip -> return Result.success()
-            is Fetch.Feed -> f.feed
-        }
-        d.store().setChecked(System.currentTimeMillis(), feed)
-        if (d.checker().decide(feed) == Decision.None || feed == null) {
-            if (!force) d.store().setNight(night)
-            return Result.success()
-        }
-        val outcome = withContext(Dispatchers.IO) {
-            ApkDownloader(ApkDownloader.downloadClient(d.client()), ctx.cacheDir, SessionInstaller(ctx)).downloadAndInstall(feed)
-        }
-        return when (outcome) {
-            DownloadOutcome.NetworkError -> Result.retry()
-            // The same bad file would fail again, so don't retry; one attempt per night.
-            DownloadOutcome.HashMismatch -> { if (!force) d.store().setNight(night); Result.failure() }
-            DownloadOutcome.Installed -> { if (!force) d.store().setNight(night); Result.success() }
+        val run = UpdateRun(
+            fetch = d.checker()::fetch,
+            decide = d.checker()::decide,
+            download = { feed ->
+                withContext(Dispatchers.IO) {
+                    ApkDownloader(ApkDownloader.downloadClient(d.client()), ctx.cacheDir, SessionInstaller(ctx)).downloadAndInstall(feed)
+                }
+            },
+            onChecked = { d.store().setChecked(System.currentTimeMillis(), it) },
+            markNight = d.store()::setNight,
+        )
+        return when (run.run(inputData.getBoolean(KEY_FORCE, false), ZonedDateTime.now(IST), d.hours().hours.first(), d.store().lastNight())) {
+            RunResult.Success -> Result.success()
+            RunResult.Retry -> Result.retry()
+            RunResult.Failure -> Result.failure()
         }
     }
 
     companion object {
         const val KEY_FORCE = "force"
+        const val NOW = "update-now"
         private const val NIGHTLY = "update-nightly"
-        private const val NOW = "update-now"
+
 
         /** Display mode: hourly wake-up; the gate inside lets it act once per night outside shop hours. */
         fun scheduleNightly(c: Context) {

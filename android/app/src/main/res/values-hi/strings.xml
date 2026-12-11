@@ -31,4 +31,8 @@
     <string name="update_required_title">अपडेट ज़रूरी है</string>
     <string name="update_required_body">यह संस्करण बहुत पुराना है और अब काम नहीं करेगा। जारी रखने के लिए अपडेट करें।</string>
     <string name="update_allow_unknown">Shopfront को अपडेट इंस्टॉल करने की अनुमति दें, फिर दोबारा अपडेट दबाएँ।</string>
+    <string name="update_done">अपडेट डाउनलोड हो गया। इंस्टॉल हो रहा है…</string>
+    <string name="update_failed">अपडेट नहीं हो सका। बाद में फिर कोशिश करें।</string>
+    <string name="update_cancelled">अपडेट रद्द हुआ।</string>
+    <string name="update_install_failed">इंस्टॉल नहीं हो सका</string>
 </resources>

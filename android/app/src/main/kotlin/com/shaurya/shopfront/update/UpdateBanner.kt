@@ -11,7 +11,17 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import com.shaurya.shopfront.kiosk.KioskController
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,10 +64,56 @@ class UpdateViewModel @Inject constructor(private val checker: UpdateChecker, pr
 fun UpdateHost(vm: UpdateViewModel = hiltViewModel(), content: @Composable () -> Unit) {
     val decision by vm.decision.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
+    val owner = LocalLifecycleOwner.current
+    val wm = remember { WorkManager.getInstance(ctx) }
+    val infos by wm.getWorkInfosForUniqueWorkFlow(UpdateWorker.NOW).collectAsStateWithLifecycle(emptyList())
+    val busy = infos.any { !it.state.isFinished }
+    var tapped by remember { mutableStateOf(false) } // only show an outcome for a run started in this session
+    var message by remember { mutableStateOf<Int?>(null) }
+    var detail by remember { mutableStateOf<String?>(null) }
+
+    // The install status arrives from a receiver; the confirmation is launched here, from the visible Activity.
+    // repeatOnLifecycle(STARTED) means "at once if visible, otherwise on the next resume".
+    LaunchedEffect(owner) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            InstallEvents.latest.collect { e ->
+                when (e) {
+                    is InstallEvent.Confirm -> { InstallEvents.latest.value = null; ctx.startActivity(e.intent) }
+                    is InstallEvent.Failed -> { InstallEvents.latest.value = null; message = R.string.update_install_failed; detail = e.message ?: "code ${e.status}" }
+                    null -> Unit
+                }
+            }
+        }
+    }
+    LaunchedEffect(infos, busy) {
+        if (!tapped || busy) return@LaunchedEffect
+        when (infos.lastOrNull()?.state) {
+            WorkInfo.State.SUCCEEDED -> message = R.string.update_done
+            WorkInfo.State.FAILED -> message = R.string.update_failed
+            WorkInfo.State.CANCELLED -> message = R.string.update_cancelled
+            else -> Unit
+        }
+    }
+
+    val onUpdate = {
+        message = null; detail = null; tapped = true
+        // Checked here (an Activity context), never in the worker: the worker must not show UI.
+        if (!KioskController.isDeviceOwner(ctx) && !ctx.packageManager.canRequestPackageInstalls()) {
+            message = R.string.update_allow_unknown
+            ctx.startActivity(
+                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        } else UpdateWorker.checkNow(ctx)
+    }
+    val note: @Composable () -> Unit = {
+        message?.let { Text(stringResource(it) + (detail?.let { d -> ": $d" } ?: ""), Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
+    }
     when (decision) {
-        Decision.Required -> UpdateRequiredScreen(onUpdate = { UpdateWorker.checkNow(ctx) })
+        Decision.Required -> UpdateRequiredScreen(busy, onUpdate, note)
         Decision.Optional -> Column {
-            UpdateBanner(onUpdate = { UpdateWorker.checkNow(ctx) })
+            UpdateBanner(busy, onUpdate)
+            note()
             content()
         }
         Decision.None -> content()
@@ -65,7 +121,7 @@ fun UpdateHost(vm: UpdateViewModel = hiltViewModel(), content: @Composable () ->
 }
 
 @Composable
-fun UpdateBanner(onUpdate: () -> Unit) {
+fun UpdateBanner(busy: Boolean, onUpdate: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
         Row(
             Modifier.safeDrawingPadding().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -73,13 +129,13 @@ fun UpdateBanner(onUpdate: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(stringResource(R.string.update_available), Modifier.weight(1f))
-            UpdateButton(onUpdate)
+            UpdateButton(busy, onUpdate)
         }
     }
 }
 
 @Composable
-fun UpdateRequiredScreen(onUpdate: () -> Unit) {
+fun UpdateRequiredScreen(busy: Boolean, onUpdate: () -> Unit, note: @Composable () -> Unit = {}) {
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
         verticalArrangement = Arrangement.Center,
@@ -87,14 +143,14 @@ fun UpdateRequiredScreen(onUpdate: () -> Unit) {
     ) {
         Text(stringResource(R.string.update_required_title), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.update_required_body), Modifier.padding(vertical = 16.dp))
-        UpdateButton(onUpdate)
+        UpdateButton(busy, onUpdate)
+        note()
     }
 }
 
 @Composable
-private fun UpdateButton(onUpdate: () -> Unit) {
-    var started by remember { mutableStateOf(false) }
-    Button(onClick = { started = true; onUpdate() }, enabled = !started) {
-        Text(stringResource(if (started) R.string.update_downloading else R.string.update_button))
+private fun UpdateButton(busy: Boolean, onUpdate: () -> Unit) {
+    Button(onClick = onUpdate, enabled = !busy) {
+        Text(stringResource(if (busy) R.string.update_downloading else R.string.update_button))
     }
 }

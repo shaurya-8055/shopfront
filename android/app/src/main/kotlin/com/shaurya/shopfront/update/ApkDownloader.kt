@@ -8,7 +8,7 @@ import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
-enum class DownloadOutcome { Installed, NetworkError, HashMismatch }
+enum class DownloadOutcome { Installed, NetworkError, HashMismatch, StorageError }
 
 /**
  * Downloads the feed's APK, verifies SHA-256 while streaming, and only then hands it to the installer.
@@ -39,10 +39,15 @@ class ApkDownloader(private val client: OkHttpClient, private val dir: File, pri
             return DownloadOutcome.NetworkError
         }
         val got = digest.digest().joinToString("") { "%02x".format(it) }
-        if (!got.equals(latest.sha256.trim(), ignoreCase = true) || !part.renameTo(apk)) {
+        if (!got.equals(latest.sha256.trim(), ignoreCase = true)) {
             part.delete()
             return DownloadOutcome.HashMismatch
         }
+        if (!part.renameTo(apk)) {
+            part.delete()
+            return DownloadOutcome.StorageError
+        }
+        // update.apk is not deleted here; the next run deletes it first (the session has copied it by then).
         installer.install(apk)
         return DownloadOutcome.Installed
     }

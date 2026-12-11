@@ -31,4 +31,8 @@
     <string name="update_required_title">Update required</string>
     <string name="update_required_body">This version is too old to keep working. Update to continue.</string>
     <string name="update_allow_unknown">Allow Shopfront to install updates, then tap Update again.</string>
+    <string name="update_done">Update downloaded. Installing…</string>
+    <string name="update_failed">Update failed. Try again later.</string>
+    <string name="update_cancelled">Update cancelled.</string>
+    <string name="update_install_failed">Install failed</string>
 </resources>

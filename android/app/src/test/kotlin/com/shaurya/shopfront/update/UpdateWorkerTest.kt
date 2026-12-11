@@ -56,7 +56,10 @@ class UpdateWorkerTest {
 
     @Test fun noBearerTokenIsSent() {
         server.enqueue(MockResponse().setBody(Buffer().write(bytes)))
-        downloader().downloadAndInstall(feed(goodSha))
+        val authed = OkHttpClient.Builder().addInterceptor { c ->
+            c.proceed(c.request().newBuilder().header("Authorization", "Bearer secret").build())
+        }.build()
+        ApkDownloader(ApkDownloader.downloadClient(authed), dir, installer).downloadAndInstall(feed(goodSha))
         assertEquals(null, server.takeRequest().getHeader("Authorization"))
     }
 
