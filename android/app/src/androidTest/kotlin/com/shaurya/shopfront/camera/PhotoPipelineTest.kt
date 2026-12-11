@@ -56,13 +56,16 @@ class PhotoPipelineTest {
         }
     }
 
+    /** A metric is logged only when the cutout model actually ran (CI emulators often lack it). */
+    private suspend fun metrics(s: PhotoPipeline.Session, expectIfRan: Int) =
+        db.miscDao().cutoutMetrics().also { assertEquals(if (s.modelUnavailable) 0 else expectIfRan, it.size) }
+
     @Test fun mugProducesThreeValidWebpFiles() = runBlocking {
-        val shot = pipeline.process(mug())
+        val s = pipeline.start(mug())
+        val shot = pipeline.render(s)
         assertValid(shot) // holds on the cutout path and on the centre-crop fallback
-        val rows = db.miscDao().cutoutMetrics()
-        assertEquals(1, rows.size)
-        assertEquals(shot.failed, rows[0].failed)
-        assertFalse(rows[0].touchedUp)
+        val rows = metrics(s, 1)
+        if (!s.modelUnavailable) { assertEquals(shot.failed, rows[0].failed); assertFalse(rows[0].touchedUp) }
     }
 
     @Test fun mugIsCutOutWhenModelAvailable() = runBlocking {
@@ -75,13 +78,14 @@ class PhotoPipelineTest {
 
     @Test fun blankGreyFailsAndIsCentreCropped() = runBlocking {
         val grey = Bitmap.createBitmap(800, 600, Bitmap.Config.ARGB_8888).also { it.eraseColor(Color.rgb(128, 128, 128)) }
-        val shot = pipeline.process(grey)
+        val s = pipeline.start(grey)
+        val shot = pipeline.render(s)
         assertTrue(shot.failed)
         assertValid(shot)
         val big = BitmapFactory.decodeFile(shot.files.getValue(1600).path)
         val c = big.getPixel(800, 800)
         assertTrue("centre should be the original grey, was #%08x".format(c), Color.red(c) in 110..146)
-        assertTrue(db.miscDao().cutoutMetrics().single().failed)
+        metrics(s, 1).forEach { assertTrue(it.failed) }
     }
 
     @Test fun touchUpRerendersAndMarksMetric() = runBlocking {
@@ -90,9 +94,7 @@ class PhotoPipelineTest {
         val edited = s.mask.copyOf().also { java.util.Arrays.fill(it, 0, it.size / 4, 0) }
         val second = pipeline.render(s, edited, touchedUp = true)
         assertValid(second)
-        val rows = db.miscDao().cutoutMetrics()
-        assertEquals(1, rows.size)
-        assertTrue(rows[0].touchedUp)
+        metrics(s, 1).forEach { assertTrue(it.touchedUp) }
         assertEquals(first.failed, second.failed)
     }
 
