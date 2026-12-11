@@ -20,7 +20,8 @@ sealed interface Fetch {
 /** `/app/latest` needs no auth, so this works even when credentials are blocked (C17). */
 @Singleton
 class UpdateChecker @Inject constructor(private val api: Api) {
-    suspend fun fetch(): Fetch = when (val r = call { api.appLatest() }) {
+    suspend fun fetch(): Fetch = if (!BuildConfig.BACKGROUND_SYNC) Fetch.Skip // benchmark builds never call the server
+    else when (val r = call { api.appLatest() }) {
         is ApiResult.Ok -> Fetch.Feed(r.value)
         is ApiResult.Http -> if (r.status == 404) Fetch.Feed(null) else Fetch.Skip // 429 lands here: never hammer a limited IP
         is ApiResult.Network -> Fetch.Retry
