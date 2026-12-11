@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -114,6 +116,15 @@ fun qrBitmap(text: String, size: Int = 512): Bitmap {
 @Composable
 fun DevicesScreen(vm: DevicesViewModel, onBack: () -> Unit) {
     LaunchedEffect(Unit) { vm.load() }
+    var confirming by remember { mutableStateOf<DeviceDto?>(null) }
+    confirming?.let { d ->
+        AlertDialog(
+            onDismissRequest = { confirming = null },
+            title = { Text(stringResource(R.string.admin_pair_revoke_q, d.name)) },
+            confirmButton = { Button(onClick = { vm.revoke(d.id); confirming = null }) { Text(stringResource(R.string.admin_pair_revoke)) } },
+            dismissButton = { TextButton(onClick = { confirming = null }) { Text(stringResource(R.string.admin_cancel)) } },
+        )
+    }
     AdminScaffold(stringResource(R.string.admin_devices), onBack) {
         LazyColumn(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item { vm.error?.let { AdminErrorBox(it, vm::retry) } }
@@ -132,7 +143,7 @@ fun DevicesScreen(vm: DevicesViewModel, onBack: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
-                    if (d.revokedAt == null) OutlinedButton(onClick = { vm.revoke(d.id) }) { Text(stringResource(R.string.admin_pair_revoke)) }
+                    if (d.revokedAt == null) OutlinedButton(onClick = { confirming = d }) { Text(stringResource(R.string.admin_pair_revoke)) }
                 }
                 HorizontalDivider()
             }
@@ -162,7 +173,7 @@ private fun PairCode(c: PairingCodeDto, onNew: () -> Unit) {
     val bmp = remember(c) { qrBitmap(c.qrPayload).asImageBitmap() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (left > 0) {
-            Image(bmp, null, Modifier.size(280.dp))
+            Image(bmp, stringResource(R.string.admin_pair_qr_desc), Modifier.size(280.dp))
             Text(stringResource(R.string.admin_pair_scan, mmss(left)))
         } else {
             Text(stringResource(R.string.admin_pair_expired), color = MaterialTheme.colorScheme.error)

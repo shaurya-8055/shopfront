@@ -2,6 +2,7 @@ package com.shaurya.shopfront.owner
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -74,7 +75,9 @@ fun OwnerNav(
     historyVm: @Composable () -> PriceHistoryViewModel = { hiltViewModel() },
     gateVm: AdminGateViewModel = hiltViewModel(),
 ) {
-    val admin = isAdmin(gateVm.state.collectAsStateWithLifecycle().value)
+    val creds = gateVm.state.collectAsStateWithLifecycle().value
+    val credsLoaded = creds != null // until then we cannot tell, so a restored admin route is neither shown nor popped
+    val admin = isAdmin(creds)
     var stack by rememberSaveable { mutableStateOf(listOf(Route.Catalog.key)) }
     var visits by rememberSaveable { mutableIntStateOf(0) }
     fun entry(r: Route) = "${r.key}#${visits++}"
@@ -98,8 +101,10 @@ fun OwnerNav(
         is Route.CategoryEdit -> CategoryEditScreen(categoryVm(top), r.categoryId, onClose = ::pop)
         is Route.PriceHistory -> PriceHistoryScreen(historyVm(), r.productId, onBack = ::pop)
         Route.Attention -> AttentionScreen(attentionVm, onBack = ::pop)
-        // Admin screens: a non-admin who somehow lands here is sent back (the server also refuses them).
-        Route.Admin, Route.AdminBulk, Route.AdminUsers, Route.AdminDevices, Route.AdminStats -> if (!admin) pop() else when (r) {
+        // Admin screens: once credentials have loaded, a non-admin who lands here is sent back (the server also refuses them).
+        Route.Admin, Route.AdminBulk, Route.AdminUsers, Route.AdminDevices, Route.AdminStats -> if (!admin) {
+            LaunchedEffect(top, credsLoaded) { if (credsLoaded) pop() }
+        } else when (r) {
             Route.Admin -> AdminHome(::pop, { push(Route.AdminBulk) }, { push(Route.AdminUsers) }, { push(Route.AdminDevices) }, { push(Route.AdminStats) })
             Route.AdminBulk -> BulkPriceScreen(hiltViewModel<BulkPriceViewModel>(key = top), ::pop)
             Route.AdminUsers -> UsersScreen(hiltViewModel<UsersViewModel>(key = top), ::pop)

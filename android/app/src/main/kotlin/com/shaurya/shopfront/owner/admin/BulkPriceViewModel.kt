@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.shaurya.shopfront.core.model.Money
+import com.shaurya.shopfront.core.Uuid7
 import com.shaurya.shopfront.data.db.BulkHistoryEntity
 import com.shaurya.shopfront.data.db.CatalogDao
 import com.shaurya.shopfront.data.db.CategoryEntity
@@ -22,7 +22,10 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -40,12 +43,15 @@ interface BulkData {
 
 class ApiBulkData @Inject constructor(private val api: Api, private val dao: CatalogDao, private val misc: MiscDao) : BulkData {
     override fun categories() = dao.categories(includeHidden = true)
-    override fun recent() = misc.recentBulks(System.currentTimeMillis() - DAY_MS)
+    // The 24 h cutoff is worked out at query time and again every minute, so old rows drop off a screen left open.
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    override fun recent() = flow { while (true) { emit(Unit); delay(60_000) } }
+        .flatMapLatest { misc.recentBulks(System.currentTimeMillis() - DAY_MS) }
     override suspend fun preview(key: String, body: BulkPriceBody) = call { api.bulkPreview(key, body) }
     override suspend fun apply(key: String, body: BulkPriceBody) = call { api.bulkApply(key, body) }
     override suspend fun undoPreview(id: String) = call { api.bulkUndoPreview(id) }
     override suspend fun undo(id: String, key: String) = call { api.bulkUndo(id, key) }
-    override suspend fun save(row: BulkHistoryEntity) = misc.insertBulk(row)
+    override suspend fun save(row: BulkHistoryEntity) { misc.purgeBulks(System.currentTimeMillis() - DAY_MS); misc.insertBulk(row) }
     override suspend fun forget(bulkId: String) = misc.deleteBulk(bulkId)
     private companion object { const val DAY_MS = 24L * 60 * 60 * 1000 }
 }
@@ -86,14 +92,16 @@ class BulkPriceViewModel @Inject constructor(private val data: BulkData) : ViewM
     private var previewed: BulkPriceBody? = null
     private var applyKey: String? = null
     private var lastAction: (() -> Unit)? = null
-    private val keys = IntentKeys()
+    private val keys = IntentKeys() // undo intents only; apply and preview keys are minted per preview
+    /** Bumped by every input change and every new preview; a preview answer from an older generation is dropped. */
+    private var generation = 0
 
     /** Whole number, above 0. The mode only adds; a price cut is not offered. */
     val amount: Long? get() = amountText.toLongOrNull()?.takeIf { it > 0 && it <= if (mode == ADD_RUPEES) 1_000_000 else 1000 }
     val canPreview get() = categoryId != null && amount != null && !busy
     val canConfirm get() = preview != null && !busy
 
-    private fun inputsChanged() { preview = null; previewed = null; applyKey = null; error = null; outcome = null }
+    private fun inputsChanged() { generation++; busy = false; preview = null; previewed = null; applyKey = null; error = null; outcome = null }
     fun pickCategory(id: String) { categoryId = id; inputsChanged() }
     fun pickMode(m: String) { mode = m; inputsChanged() }
     fun setAmount(t: String) { amountText = t.filter(Char::isDigit).take(7); inputsChanged() }
@@ -104,14 +112,16 @@ class BulkPriceViewModel @Inject constructor(private val data: BulkData) : ViewM
 
     fun loadPreview() = run {
         val body = BulkPriceBody(categoryId ?: return@run, mode, amount ?: return@run, roundTo)
+        val gen = ++generation
         viewModelScope.launch {
-            busy = true; error = null; outcome = null
+            busy = true; error = null; outcome = null; preview = null; previewed = null; applyKey = null
             // A fresh key per preview: a reused one would replay an older amount's lines.
-            val r = data.preview(java.util.UUID.randomUUID().toString(), body)
+            val r = data.preview(Uuid7.next(), body)
+            if (gen != generation) return@launch // inputs changed (or a newer preview started) while this was in flight
             busy = false
             if (r is ApiResult.Ok) {
                 preview = r.value; previewed = body
-                applyKey = keys.keyFor("apply:" + body.hashCode()) // minted when the confirmed preview is shown
+                applyKey = Uuid7.next() // one key per confirmed preview; reused only to retry this same confirm
             } else error = r.err()
         }
     }
@@ -127,15 +137,13 @@ class BulkPriceViewModel @Inject constructor(private val data: BulkData) : ViewM
             busy = false
             when (r) {
                 is ApiResult.Ok -> {
-                    keys.done("apply:" + body.hashCode())
                     val name = categoryName(body.categoryId)
-                    data.save(BulkHistoryEntity(r.value.bulkId, body.categoryId, name, summary(body, r.value.changed), System.currentTimeMillis()))
+                    data.save(BulkHistoryEntity(r.value.bulkId, body.categoryId, name, encodeSummary(body, r.value.changed), System.currentTimeMillis()))
                     inputsChanged()
                     outcome = BulkOutcome.Applied(r.value.changed, lines)
                 }
                 is ApiResult.Network -> error = AdminErr.Offline
                 else -> { // the server answered: its reply is final for this key, so start over from a new preview
-                    keys.done("apply:" + body.hashCode())
                     error = r.err(); preview = null; previewed = null; applyKey = null
                 }
             }
@@ -182,9 +190,15 @@ class BulkPriceViewModel @Inject constructor(private val data: BulkData) : ViewM
     fun dismissOutcome() { outcome = null }
 
     companion object {
-        fun summary(b: BulkPriceBody, changed: Int): String {
-            val amt = if (b.mode == ADD_RUPEES) "+₹${b.amount}" else "+${b.amount}%"
-            return "$amt, round ₹${Money.plain(b.roundTo.toLong())}, $changed items"
-        }
+        /** Stored as "MODE|amount|roundTo|count" so the screen can word it in the current language. */
+        fun encodeSummary(b: BulkPriceBody, changed: Int) = "${b.mode}|${b.amount}|${b.roundTo}|$changed"
     }
+}
+
+data class BulkSummary(val mode: String, val amount: Long, val roundRupees: Long, val count: Int)
+
+fun decodeSummary(s: String): BulkSummary? {
+    val p = s.split('|')
+    if (p.size != 4) return null
+    return BulkSummary(p[0], p[1].toLongOrNull() ?: return null, (p[2].toLongOrNull() ?: return null) / 100, p[3].toIntOrNull() ?: return null)
 }

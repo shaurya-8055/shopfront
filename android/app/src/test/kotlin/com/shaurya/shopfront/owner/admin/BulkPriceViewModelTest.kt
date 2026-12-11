@@ -39,7 +39,12 @@ class BulkPriceViewModelTest {
         override fun categories(): Flow<List<CategoryEntity>> =
             flowOf(listOf(CategoryEntity("c1", "Pens", null, 0, "TILES", false, 1, false, "t", null, null)))
         override fun recent(): Flow<List<BulkHistoryEntity>> = flowOf(emptyList())
-        override suspend fun preview(key: String, body: BulkPriceBody): ApiResult<List<BulkLineDto>> { previews += key to body; return ApiResult.Ok(lines) }
+        var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+        override suspend fun preview(key: String, body: BulkPriceBody): ApiResult<List<BulkLineDto>> {
+            previews += key to body
+            gate?.await()
+            return ApiResult.Ok(lines)
+        }
         override suspend fun apply(key: String, body: BulkPriceBody): ApiResult<BulkApplyDto> { applies += key to body; return applyResult }
         override suspend fun undoPreview(id: String): ApiResult<UndoDto> = ApiResult.Ok(undoResult)
         override suspend fun undo(id: String, key: String): ApiResult<UndoDto> { undos += id to key; return ApiResult.Ok(undoResult) }
@@ -108,5 +113,35 @@ class BulkPriceViewModelTest {
         v.setAmount("0"); assertNull(v.amount)
         v.pickMode(ADD_PERCENT); v.setAmount("1001"); assertNull(v.amount)
         v.setAmount("1000"); assertEquals(1000L, v.amount)
+    }
+
+    @Test fun aPreviewAfterANetworkErrorMintsANewApplyKey(): Unit {
+        val f = Fake(); val v = ready(f)
+        v.loadPreview()
+        f.applyResult = ApiResult.Network(IOException())
+        v.confirm()
+        v.loadPreview() // same inputs again
+        f.applyResult = ApiResult.Ok(BulkApplyDto("b1", 2))
+        v.confirm()
+        assertEquals(2, f.applies.size)
+        assertNotEquals(f.applies[0].first, f.applies[1].first)
+    }
+
+    @Test fun aSlowPreviewNeverOverwritesNewerInput(): Unit {
+        val f = Fake(); val v = ready(f)
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        f.gate = gate
+        v.loadPreview()          // preview(5) is now in flight
+        v.setAmount("6")         // the admin changes the amount
+        gate.complete(Unit)      // the old answer arrives
+        assertNull(v.preview)
+        assertFalse(v.canConfirm)
+        assertEquals(5L, f.previews.single().second.amount)
+    }
+
+    @Test fun summaryRoundTripsWithoutAnyLanguage(): Unit {
+        val s = BulkPriceViewModel.encodeSummary(BulkPriceBody("c1", ADD_PERCENT, 10, 500), 7)
+        assertEquals(BulkSummary(ADD_PERCENT, 10, 5, 7), decodeSummary(s))
+        assertNull(decodeSummary("garbage"))
     }
 }

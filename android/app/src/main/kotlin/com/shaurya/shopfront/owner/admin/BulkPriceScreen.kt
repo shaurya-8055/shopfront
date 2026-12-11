@@ -96,7 +96,7 @@ fun BulkPriceScreen(vm: BulkPriceViewModel, onBack: () -> Unit) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
                         Text(b.categoryName)
-                        Text(b.summary, style = MaterialTheme.typography.bodySmall)
+                        Text(summaryText(b.summary), style = MaterialTheme.typography.bodySmall)
                         Text(formatWhen(java.time.Instant.ofEpochMilli(b.createdAt).toString()), style = MaterialTheme.typography.bodySmall)
                     }
                     OutlinedButton(onClick = { vm.showUndo(b.bulkId) }, enabled = !vm.busy) { Text(stringResource(R.string.admin_bulk_undo)) }
@@ -112,10 +112,19 @@ fun BulkPriceScreen(vm: BulkPriceViewModel, onBack: () -> Unit) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(stringResource(R.string.admin_undo_reverts, u.preview.reverted))
                     u.preview.kept.forEach { Text(stringResource(R.string.admin_undo_kept, it.changedBy, it.name)) }
+                    vm.error?.let { AdminErrorBox(it, vm::retry) } // a failed undo stays visible in front of the page
                 }
             },
             confirmButton = { Button(onClick = vm::confirmUndo, enabled = !vm.busy) { Text(stringResource(R.string.admin_undo_confirm)) } },
             dismissButton = { TextButton(onClick = vm::cancelUndo) { Text(stringResource(R.string.admin_cancel)) } },
         )
     }
+}
+
+@Composable
+private fun summaryText(stored: String): String {
+    val s = decodeSummary(stored) ?: return stored
+    val amount = Money.plain(s.amount * 100)
+    return if (s.mode == ADD_RUPEES) stringResource(R.string.admin_bulk_summary_rupees, amount, Money.plain(s.roundRupees * 100), s.count)
+    else stringResource(R.string.admin_bulk_summary_percent, s.amount.toString(), Money.plain(s.roundRupees * 100), s.count)
 }
