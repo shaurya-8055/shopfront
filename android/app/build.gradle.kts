@@ -33,9 +33,25 @@ android {
         buildConfigField("String", "WEB_CLIENT_ID", "\"${config("WEB_CLIENT_ID", "")}\"")
     }
 
+    // Release key: ~/.shopfront-keys/key.properties (outside the repo). Absent (CI) -> unsigned release.
+    val keyProps = Properties()
+    val keyFile = file((findProperty("shopfront.keyProperties") as String?) ?: "${System.getProperty("user.home")}/.shopfront-keys/key.properties")
+    val hasKey = keyFile.exists()
+    if (hasKey) {
+        keyFile.inputStream().use { keyProps.load(it) }
+        signingConfigs.create("release") {
+            storeFile = file(keyProps.getProperty("storeFile"))
+            storePassword = keyProps.getProperty("storePassword")
+            keyAlias = keyProps.getProperty("keyAlias")
+            keyPassword = keyProps.getProperty("keyPassword")
+        }
+    } else {
+        logger.lifecycle("shopfront: no key.properties at ${keyFile.path}; release build will be UNSIGNED")
+    }
+
     buildTypes {
         release {
-            // Unsigned on purpose: CI builds it without a keystore to catch R8 problems.
+            if (hasKey) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

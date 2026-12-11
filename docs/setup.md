@@ -8,7 +8,10 @@
    `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android`
    and copy the `SHA1:` line.
 4. **Create credentials > OAuth client ID**, type **Android**. Package name `com.shaurya.shopfront`, SHA-1 from step 3.
-   Later (Task 15) make a second Android client with the same package and the **release** key's SHA-1. Without it, sign-in fails in the release APK.
+   Make a second Android client, same package, with the **release** key's SHA-1:
+   `21:25:2C:83:B3:2B:00:49:6F:6F:AF:58:4B:8B:E7:3F:9F:B3:A6:29` (the shop release key, see `docs/release.md`).
+   One Android client per signing key; without the release one, sign-in fails in the release APK.
+   The app is not on Play, so there is no Play App Signing key to add.
 5. App: put the Web client ID in `android/local.properties` as `WEB_CLIENT_ID=<id>` (or build with `-PWEB_CLIENT_ID=<id>`). Rebuild.
    While it is empty the Sign in button says "Sign-in not configured yet".
 6. Server: on the VM edit `/etc/shopfront/env`, set `GOOGLE_CLIENT_IDS=<same Web client ID>` (comma-separated if more than one), then `sudo systemctl restart shopfront`.

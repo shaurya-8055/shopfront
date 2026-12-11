@@ -13,3 +13,4 @@ android/.kotlin/
 *.iml
 .idea/
 !android/app/schemas/**
+*.keystore
