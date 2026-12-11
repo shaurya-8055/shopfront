@@ -15,7 +15,9 @@ class UpdateRun(
     private val onChecked: suspend (AppLatestDto?) -> Unit,
     private val markNight: suspend (LocalDate) -> Unit,
 ) {
-    suspend fun run(force: Boolean, now: ZonedDateTime, hours: ShopHours, lastNight: LocalDate?): RunResult {
+    suspend fun run(force: Boolean, now: ZonedDateTime, hours: ShopHours, lastNight: LocalDate?, deviceOwner: Boolean): RunResult {
+        // Display mode installs silently only as device owner; otherwise the nightly run does nothing.
+        if (!force && !deviceOwner) return RunResult.Success
         if (!force && !UpdateGate.nightlyDue(now, hours, lastNight)) return RunResult.Success
         val night = UpdateGate.nightKey(now, hours)
         val feed = when (val f = fetch()) {

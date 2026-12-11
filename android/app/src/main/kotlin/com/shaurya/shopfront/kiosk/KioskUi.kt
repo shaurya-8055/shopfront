@@ -122,6 +122,7 @@ fun KioskChrome(onResync: () -> Unit, onCheckUpdate: () -> Unit, vm: KioskViewMo
             onHours = vm::setHours,
             onResync = onResync,
             onCheckUpdate = onCheckUpdate,
+            isDeviceOwner = activity?.let(KioskController::isDeviceOwner) == true,
             onEnterKiosk = {
                 vm.setExited(false)
                 if (paired == true) activity?.let(KioskController::enter)
@@ -199,6 +200,7 @@ fun KioskSettingsScreen(
     onHours: (ShopHours) -> Unit,
     onResync: () -> Unit,
     onCheckUpdate: () -> Unit,
+    isDeviceOwner: Boolean,
     onEnterKiosk: () -> Unit,
     onExitKiosk: () -> Unit,
     onRemoveOwner: () -> Unit,
@@ -233,7 +235,11 @@ fun KioskSettingsScreen(
                 }
             }
             Button(onClick = onResync, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.kiosk_resync)) }
-            Button(onClick = onCheckUpdate, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.kiosk_check_update)) }
+            if (isDeviceOwner) {
+                Button(onClick = onCheckUpdate, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.kiosk_check_update)) }
+            } else {
+                Text(stringResource(R.string.update_needs_device_owner))
+            }
             Button(onClick = onEnterKiosk, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.kiosk_enter)) }
             Button(onClick = onExitKiosk, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.kiosk_exit)) }
             OutlinedButton(onClick = { confirmRemove = true }, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.kiosk_remove_owner)) }

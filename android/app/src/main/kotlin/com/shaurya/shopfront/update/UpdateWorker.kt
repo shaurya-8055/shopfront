@@ -13,6 +13,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.shaurya.shopfront.core.IST
+import com.shaurya.shopfront.kiosk.KioskController
 import com.shaurya.shopfront.kiosk.ShopHoursStore
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -52,7 +53,7 @@ class UpdateWorker(private val ctx: Context, params: WorkerParameters) : Corouti
             onChecked = { d.store().setChecked(System.currentTimeMillis(), it) },
             markNight = d.store()::setNight,
         )
-        return when (run.run(inputData.getBoolean(KEY_FORCE, false), ZonedDateTime.now(IST), d.hours().hours.first(), d.store().lastNight())) {
+        return when (run.run(inputData.getBoolean(KEY_FORCE, false), ZonedDateTime.now(IST), d.hours().hours.first(), d.store().lastNight(), KioskController.isDeviceOwner(ctx))) {
             RunResult.Success -> Result.success()
             RunResult.Retry -> Result.retry()
             RunResult.Failure -> Result.failure()

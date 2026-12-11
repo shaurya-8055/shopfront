@@ -35,4 +35,5 @@
     <string name="update_failed">अपडेट नहीं हो सका। बाद में फिर कोशिश करें।</string>
     <string name="update_cancelled">अपडेट रद्द हुआ।</string>
     <string name="update_install_failed">इंस्टॉल नहीं हो सका</string>
+    <string name="update_needs_device_owner">अपडेट के लिए डिवाइस-ओनर सेटअप ज़रूरी है</string>
 </resources>

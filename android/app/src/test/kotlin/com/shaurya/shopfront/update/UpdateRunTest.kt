@@ -19,10 +19,16 @@ class UpdateRunTest {
 
     private fun run(
         f: Fetch, outcome: DownloadOutcome = DownloadOutcome.Installed, d: Decision = Decision.Optional,
-        force: Boolean = false, now: ZonedDateTime = night, last: LocalDate? = null,
+        force: Boolean = false, now: ZonedDateTime = night, last: LocalDate? = null, deviceOwner: Boolean = true,
     ) = runBlocking {
-        UpdateRun({ f }, { d }, { downloads++; outcome }, { checked++ }, { marked += it }).run(force, now, ShopHours(), last)
+        UpdateRun({ f }, { d }, { downloads++; outcome }, { checked++ }, { marked += it }).run(force, now, ShopHours(), last, deviceOwner)
     }
+
+    @Test fun nightlyOnNonDeviceOwnerKioskDoesNothing() {
+        assertEquals(RunResult.Success, run(Fetch.Feed(feed), deviceOwner = false))
+        assertEquals(0, downloads); assertEquals(0, checked); assertEquals(0, marked.size)
+    }
+    @Test fun nightlyOnDeviceOwnerDownloads() { run(Fetch.Feed(feed)); assertEquals(1, downloads) }
 
     @Test fun networkFailureRetries() { assertEquals(RunResult.Retry, run(Fetch.Retry)); assertEquals(0, marked.size) }
     @Test fun skipOn429DoesNothingAndStaysUnmarked() {
