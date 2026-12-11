@@ -6,19 +6,23 @@ import com.shaurya.shopfront.camera.WebpEncoder
 import com.shaurya.shopfront.core.Uuid7
 import com.shaurya.shopfront.core.model.ProcessedShot
 import com.shaurya.shopfront.data.db.AppDatabase
+import com.shaurya.shopfront.data.db.CategoryEntity
 import com.shaurya.shopfront.data.db.PhotoEntity
 import com.shaurya.shopfront.data.db.ProductEntity
 import com.shaurya.shopfront.data.net.Api
 import com.shaurya.shopfront.data.net.ApiJson
 import com.shaurya.shopfront.data.net.ApiResult
+import com.shaurya.shopfront.data.net.CreateCategoryBody
 import com.shaurya.shopfront.data.net.CreateProductBody
 import com.shaurya.shopfront.data.net.ProductDto
 import com.shaurya.shopfront.data.net.call
 import com.shaurya.shopfront.sync.AddPhoto
+import com.shaurya.shopfront.sync.CreateCategory
 import com.shaurya.shopfront.sync.CreateProduct
 import com.shaurya.shopfront.sync.DeleteProduct
 import com.shaurya.shopfront.sync.OutboxOp
 import com.shaurya.shopfront.sync.OutboxWorker
+import com.shaurya.shopfront.sync.PatchCategory
 import com.shaurya.shopfront.sync.PatchProduct
 import com.shaurya.shopfront.sync.RoomOutboxStore
 import com.shaurya.shopfront.sync.SetPrice
@@ -76,6 +80,33 @@ class CatalogRepository(
         )
         write { catalog.upsertProducts(listOf(body.toLocal())); queue(CreateProduct(body)) }
         return body.id
+    }
+
+    suspend fun createCategory(nameEn: String, displayStyle: String, nameHi: String? = null, isHidden: Boolean = false): String {
+        val id = Uuid7.next()
+        write {
+            val sort = (catalog.maxCategorySort() ?: -1) + 1 // explicit, so the local row and the server's agree
+            val body = CreateCategoryBody(id, nameEn, displayStyle, nameHi, sort, isHidden)
+            catalog.upsertCategories(listOf(CategoryEntity(id, nameEn, nameHi, sort, displayStyle, isHidden, 0, false, stamp(), null, null)))
+            queue(CreateCategory(body))
+        }
+        return id
+    }
+
+    /** [patch] keys: `name_en`, `name_hi` (null clears), `display_style`, `is_hidden`, `sort_order`. */
+    suspend fun patchCategory(id: String, patch: JsonObject) = write {
+        val c = catalog.categoryById(id) ?: error("no category $id")
+        var r = c
+        for ((k, v) in patch) r = when (k) {
+            "name_en" -> r.copy(nameEn = v.str()!!)
+            "name_hi" -> r.copy(nameHi = v.str())
+            "display_style" -> r.copy(displayStyle = v.str()!!)
+            "is_hidden" -> r.copy(isHidden = v.str()!!.toBoolean())
+            "sort_order" -> r.copy(sortOrder = v.str()!!.toInt())
+            else -> throw IllegalArgumentException("not patchable: $k")
+        }
+        catalog.upsertCategories(listOf(r.copy(updatedAt = stamp())))
+        queue(PatchCategory(id, patch))
     }
 
     /** [patch] uses server key names (`name_en`, `barcode`, ...); a null value clears the field. Never `price_paise`. */

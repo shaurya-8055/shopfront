@@ -25,5 +25,19 @@ object Money {
         return "₹$amount" + suffix(unit, hindi)
     }
 
+    /** The most a price may be: Rs 10,00,000. */
+    const val MAX_PAISE = 100_000_000L
+    private val RUPEES = Regex("(\\d{1,9})(\\.\\d{1,2})?")
+
+    /** Typed rupees to paise: at most 2 decimals, above 0 and at most [MAX_PAISE]; null otherwise. */
+    fun parse(text: String): Long? {
+        val m = RUPEES.matchEntire(text.trim()) ?: return null
+        val paise = m.groupValues[1].toLong() * 100 + m.groupValues[2].drop(1).padEnd(2, '0').toLong()
+        return paise.takeIf { it in 1..MAX_PAISE }
+    }
+
+    /** Paise as the text a price field holds: "49.5" becomes "49.50", whole rupees have no decimals. */
+    fun plain(paise: Long): String = if (paise % 100 == 0L) (paise / 100).toString() else "${paise / 100}.${(paise % 100).toString().padStart(2, '0')}"
+
     fun showMrp(price: Long, mrp: Long?): Boolean = mrp != null && mrp > price
 }

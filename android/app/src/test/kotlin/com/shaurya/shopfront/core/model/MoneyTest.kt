@@ -2,6 +2,7 @@ package com.shaurya.shopfront.core.model
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -17,5 +18,16 @@ class MoneyTest {
         assertTrue(Money.showMrp(4900, 5500))
         assertFalse(Money.showMrp(4900, 4900))
         assertFalse(Money.showMrp(4900, null))
+    }
+
+    @Test fun parseAcceptsUpToTwoDecimalsAndTheCap() {
+        assertEquals(4950L, Money.parse("49.50"))
+        assertEquals(4900L, Money.parse("49"))
+        assertEquals(1250L, Money.parse("12.5"))
+        assertEquals(100_000_000L, Money.parse("1000000"))
+    }
+
+    @Test fun parseRejectsBadInput() {
+        for (bad in listOf("", "abc", "1.234", "1000000.01", "-5", "1.", ".5", "1,5", "0", "0.00")) assertNull(bad, Money.parse(bad))
     }
 }
