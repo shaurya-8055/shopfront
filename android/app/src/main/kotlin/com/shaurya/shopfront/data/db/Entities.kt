@@ -26,11 +26,14 @@ data class CategoryEntity(
     @ColumnInfo(name = "updated_by_name") val updatedByName: String?,
 )
 
-@Entity(tableName = "product", indices = [Index("category_id"), Index("barcode")])
+@Entity(
+    tableName = "product",
+    indices = [Index("category_id", "name_en"), Index("name_en"), Index("barcode")],
+)
 data class ProductEntity(
     @PrimaryKey val id: String,
     @ColumnInfo(name = "category_id") val categoryId: String,
-    @ColumnInfo(name = "name_en") val nameEn: String,
+    @ColumnInfo(name = "name_en", collate = ColumnInfo.NOCASE) val nameEn: String,
     @ColumnInfo(name = "name_hi") val nameHi: String?,
     @ColumnInfo(name = "search_aliases") val searchAliases: String?,
     @ColumnInfo(name = "price_paise") val pricePaise: Long,
@@ -65,6 +68,7 @@ data class PhotoEntity(
     @ColumnInfo(name = "updated_by") val updatedBy: String?,
 )
 
+// NEVER VACUUM without then running INSERT INTO product_fts(product_fts) VALUES('rebuild'): rowids may change.
 // External-content FTS: joins on the implicit rowid of `product` (its String PK doesn't change that).
 @Fts4(contentEntity = ProductEntity::class, tokenizer = FtsOptions.TOKENIZER_UNICODE61)
 @Entity(tableName = "product_fts")
@@ -86,13 +90,16 @@ data class OutboxEntity(
     @ColumnInfo(name = "created_at") val createdAt: Long,
 )
 
-@Entity(tableName = "attention")
+@Entity(tableName = "attention", indices = [Index("entity_id")])
 data class AttentionEntity(
     @PrimaryKey @ColumnInfo(name = "op_id") val opId: String,
     val type: String,
+    @ColumnInfo(name = "entity_id") val entityId: String,
     @ColumnInfo(name = "product_id") val productId: String?,
     val reason: String,
     val details: String,
+    /** The original op JSON, so a retry or "set mine" can be rebuilt. */
+    val payload: String,
     @ColumnInfo(name = "created_at") val createdAt: Long,
 )
 

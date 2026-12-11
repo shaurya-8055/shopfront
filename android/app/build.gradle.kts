@@ -71,7 +71,7 @@ dependencies {
     implementation(libs.androidx.hilt.navigation.compose)
     ksp(libs.hilt.compiler)
     implementation(libs.room.runtime)
-    implementation(libs.room.ktx)
+    
     implementation(libs.room.paging)
     implementation(libs.androidx.paging.common)
     ksp(libs.room.compiler)

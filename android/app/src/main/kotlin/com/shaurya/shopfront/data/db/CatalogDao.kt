@@ -12,7 +12,8 @@ import kotlinx.coroutines.flow.combine
 private const val VISIBLE = "p.deleted = 0 AND (:includeHidden = 1 OR (p.is_hidden = 0 AND EXISTS " +
     "(SELECT 1 FROM category c WHERE c.id = p.category_id AND c.deleted = 0 AND c.is_hidden = 0)))"
 private const val COVER = "p.*, ph.sha_thumb AS cover_thumb, ph.sha_medium AS cover_medium FROM product p " +
-    "LEFT JOIN photo ph ON ph.product_id = p.id AND ph.position = 0 AND ph.deleted = 0"
+    "LEFT JOIN photo ph ON ph.id = (SELECT id FROM photo WHERE product_id = p.id AND deleted = 0 " +
+    "ORDER BY position, created_at LIMIT 1)"
 
 @Dao
 abstract class CatalogDao {
@@ -25,11 +26,11 @@ abstract class CatalogDao {
     @Query("DELETE FROM photo WHERE id IN (:ids)") abstract suspend fun deletePhotos(ids: List<String>)
 
     @Query("SELECT $COVER WHERE $VISIBLE AND (:categoryId IS NULL OR p.category_id = :categoryId) " +
-        "ORDER BY p.name_en COLLATE NOCASE, p.id")
+        "ORDER BY p.name_en, p.id")
     abstract fun pagingProducts(categoryId: String?, includeHidden: Boolean): PagingSource<Int, ProductWithCover>
 
     @Query("SELECT $COVER JOIN product_fts f ON f.rowid = p.rowid WHERE product_fts MATCH :ftsQuery AND $VISIBLE " +
-        "ORDER BY p.name_en COLLATE NOCASE, p.id")
+        "ORDER BY p.name_en, p.id")
     abstract fun search(ftsQuery: String, includeHidden: Boolean): Flow<List<ProductWithCover>>
 
     @Query("SELECT * FROM product WHERE id = :id AND deleted = 0")
@@ -42,17 +43,17 @@ abstract class CatalogDao {
     fun product(id: String): Flow<ProductWithPhotos?> =
         combine(liveProduct(id), livePhotos(id)) { p, photos -> p?.let { ProductWithPhotos(it, photos) } }
 
-    @Query("SELECT * FROM product WHERE barcode = :code AND deleted = 0 LIMIT 1")
-    abstract suspend fun byBarcode(code: String): ProductEntity?
+    @Query("SELECT p.* FROM product p WHERE p.barcode = :code AND $VISIBLE LIMIT 1")
+    abstract suspend fun byBarcode(code: String, includeHidden: Boolean): ProductEntity?
 
     @Query("SELECT * FROM category WHERE deleted = 0 AND (:includeHidden = 1 OR is_hidden = 0) " +
         "ORDER BY sort_order, name_en COLLATE NOCASE")
     abstract fun categories(includeHidden: Boolean): Flow<List<CategoryEntity>>
 
-    @Query("SELECT $COVER WHERE $VISIBLE AND p.is_featured = 1 ORDER BY p.name_en COLLATE NOCASE, p.id")
-    protected abstract fun featured(includeHidden: Boolean): Flow<List<ProductWithCover>>
-
-    fun featured(): Flow<List<ProductWithCover>> = featured(false)
+    @Query("SELECT $COVER WHERE p.deleted = 0 AND p.is_hidden = 0 AND EXISTS (SELECT 1 FROM category c " +
+        "WHERE c.id = p.category_id AND c.deleted = 0 AND c.is_hidden = 0) AND p.is_featured = 1 " +
+        "ORDER BY p.name_en, p.id")
+    abstract fun featured(): Flow<List<ProductWithCover>>
 
     @Query("SELECT ph.sha_thumb, ph.sha_medium FROM photo ph JOIN product p ON p.id = ph.product_id " +
         "WHERE ph.deleted = 0 AND p.deleted = 0")

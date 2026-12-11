@@ -24,6 +24,11 @@ abstract class OutboxDao {
     @Query("SELECT product_id FROM attention WHERE product_id IS NOT NULL")
     protected abstract suspend fun attentionIds(): List<String>
 
+    @Query("SELECT entity_id FROM attention")
+    protected abstract suspend fun attentionEntityIdList(): List<String>
+
+    suspend fun attentionEntityIds(): Set<String> = attentionEntityIdList().toSet()
+
     suspend fun attentionProductIds(): Set<String> = attentionIds().toSet()
 
     @Query("DELETE FROM attention WHERE op_id = :opId") abstract suspend fun deleteAttention(opId: String)

@@ -43,9 +43,9 @@ class CatalogDaoTest {
         updatedBy = null, updatedByName = null,
     )
 
-    private fun photo(id: String, pid: String, pos: Int = 0, deleted: Boolean = false) = PhotoEntity(
+    private fun photo(id: String, pid: String, pos: Int = 0, deleted: Boolean = false, created: String = "t") = PhotoEntity(
         id = id, productId = pid, position = pos, shaThumb = "t$id", shaMedium = "m$id", shaFull = "f$id",
-        width = 1, height = 1, createdAt = "t", seq = 1, deleted = deleted, updatedAt = "t", updatedBy = null,
+        width = 1, height = 1, createdAt = created, seq = 1, deleted = deleted, updatedAt = "t", updatedBy = null,
     )
 
     private suspend fun names(q: String, hidden: Boolean = false) =
@@ -102,7 +102,7 @@ class CatalogDaoTest {
         assertTrue(names("gel", hidden = true).isEmpty())
         assertTrue(dao.featured().first().isEmpty())
         assertNull(dao.product("p1").first())
-        assertNull(dao.byBarcode("12345"))
+        assertNull(dao.byBarcode("12345", true))
         assertTrue(dao.allPhotoShas().isEmpty())
         assertEquals(0, (load(null, true) as PagingSource.LoadResult.Page).data.size)
         dao.upsertCategories(listOf(cat(deleted = true)))
@@ -129,15 +129,57 @@ class CatalogDaoTest {
         assertNotNull(dao.product("p1").first())
     }
 
+    @Test fun twoPositionZeroPhotosGiveOneRow() = runBlocking {
+        dao.upsertCategories(listOf(cat()))
+        dao.upsertProducts(listOf(prod("p1", "Pen")))
+        dao.upsertPhotos(listOf(photo("a", "p1", 0, created = "2"), photo("b", "p1", 0, created = "1")))
+        val rows = dao.search("pen*", false).first()
+        assertEquals(1, rows.size)
+        assertEquals("tb", rows.single().coverThumb)
+        assertEquals(1, (load(null, false) as PagingSource.LoadResult.Page).data.size)
+    }
+
+    @Test fun deletedPositionZeroFallsBackToNextPhoto() = runBlocking {
+        dao.upsertCategories(listOf(cat()))
+        dao.upsertProducts(listOf(prod("p1", "Pen")))
+        dao.upsertPhotos(listOf(photo("a", "p1", 0, deleted = true), photo("b", "p1", 1)))
+        assertEquals("tb", dao.search("pen*", false).first().single().coverThumb)
+    }
+
+    @Test fun barcodeHonoursHiddenRule() = runBlocking {
+        dao.upsertCategories(listOf(cat()))
+        dao.upsertProducts(listOf(prod("p1", "Pen", barcode = "1111", hidden = true)))
+        assertNull(dao.byBarcode("1111", false))
+        assertEquals("p1", dao.byBarcode("1111", true)!!.id)
+    }
+
+    @Test fun nameOrderIsCaseInsensitive() = runBlocking {
+        dao.upsertCategories(listOf(cat()))
+        dao.upsertProducts(listOf(prod("1", "banana"), prod("2", "Apple"), prod("3", "cherry")))
+        val page = load(null, false) as PagingSource.LoadResult.Page
+        assertEquals(listOf("Apple", "banana", "cherry"), page.data.map { it.product.nameEn })
+    }
+
     private suspend fun load(cat: String?, hidden: Boolean, size: Int = 2000) =
         dao.pagingProducts(cat, hidden).load(PagingSource.LoadParams.Refresh(null, size, false))
 
     @Test fun pagingReturns1000InNameOrder() = runBlocking {
         dao.upsertCategories(listOf(cat()))
         dao.upsertProducts((0 until 1000).shuffled().map { prod("p$it", "Item %04d".format(it)) })
-        val page = load(null, false) as PagingSource.LoadResult.Page
-        assertEquals(1000, page.data.size)
-        assertEquals((0 until 1000).map { "Item %04d".format(it) }, page.data.map { it.product.nameEn })
+        val all = mutableListOf<String>()
+        var key: Int? = null
+        var pages = 0
+        do {
+            val params = if (key == null) PagingSource.LoadParams.Refresh<Int>(null, 300, false)
+            else PagingSource.LoadParams.Append(key, 300, false)
+            val page = dao.pagingProducts(null, false).load(params) as PagingSource.LoadResult.Page
+            all += page.data.map { it.product.nameEn }
+            key = page.nextKey
+            pages++
+        } while (key != null)
+        assertTrue(pages > 1)
+        assertEquals(1000, all.size)
+        assertEquals((0 until 1000).map { "Item %04d".format(it) }, all)
         val filtered = load("nope", false) as PagingSource.LoadResult.Page
         assertTrue(filtered.data.isEmpty())
     }
@@ -156,10 +198,11 @@ class CatalogDaoTest {
     }
 
     @Test fun attention() = runBlocking {
-        outbox.insertAttention(AttentionEntity("o1", "T", "p1", "bad", "{}", 1))
-        outbox.insertAttention(AttentionEntity("o2", "T", null, "bad", "{}", 2))
+        outbox.insertAttention(AttentionEntity("o1", "T", "e1", "p1", "bad", "{}", "{\"x\":1}", 1))
+        outbox.insertAttention(AttentionEntity("o2", "T", "e2", null, "bad", "{}", "{}", 2))
         assertEquals(2, outbox.attention().first().size)
         assertEquals(setOf("p1"), outbox.attentionProductIds())
+        assertEquals(setOf("e1", "e2"), outbox.attentionEntityIds())
         outbox.deleteAttention("o1")
         assertEquals(1, outbox.attention().first().size)
     }

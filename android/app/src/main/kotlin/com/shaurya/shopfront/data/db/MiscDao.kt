@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -13,15 +14,18 @@ abstract class MiscDao {
     @Query("SELECT * FROM tap_batch ORDER BY created_at") abstract suspend fun allTapBatches(): List<TapBatchEntity>
     @Query("DELETE FROM tap_batch WHERE batch_key = :batchKey") abstract suspend fun deleteTapBatch(batchKey: String)
 
-    // deferred feed rows (C3): keep the higher seq only
-    @Query(
-        "INSERT INTO deferred_change (kind, entity_id, seq, json) VALUES (:kind, :entityId, :seq, :json) " +
-            "ON CONFLICT(kind, entity_id) DO UPDATE SET seq = excluded.seq, json = excluded.json " +
-            "WHERE excluded.seq > deferred_change.seq",
-    )
-    protected abstract suspend fun upsertDeferred(kind: String, entityId: String, seq: Long, json: String)
+    // deferred feed rows (C3): keep the higher seq only. No ON CONFLICT DO UPDATE: API 29 has SQLite 3.22.
+    @Query("INSERT OR IGNORE INTO deferred_change (kind, entity_id, seq, json) VALUES (:kind, :entityId, :seq, :json)")
+    protected abstract suspend fun insertDeferredIgnore(kind: String, entityId: String, seq: Long, json: String)
 
-    suspend fun upsertDeferred(row: DeferredChangeEntity) = upsertDeferred(row.kind, row.entityId, row.seq, row.json)
+    @Query("UPDATE deferred_change SET seq = :seq, json = :json WHERE kind = :kind AND entity_id = :entityId AND seq < :seq")
+    protected abstract suspend fun raiseDeferred(kind: String, entityId: String, seq: Long, json: String)
+
+    @Transaction
+    open suspend fun upsertDeferred(row: DeferredChangeEntity) {
+        insertDeferredIgnore(row.kind, row.entityId, row.seq, row.json)
+        raiseDeferred(row.kind, row.entityId, row.seq, row.json)
+    }
 
     @Query("SELECT * FROM deferred_change WHERE entity_id IN (:entityIds)")
     abstract suspend fun deferredFor(entityIds: List<String>): List<DeferredChangeEntity>
@@ -40,11 +44,17 @@ abstract class MiscDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun setSyncState(row: SyncStateEntity)
 
     // tap counts
-    @Query(
-        "INSERT INTO tap_count (product_id, day, count) VALUES (:productId, :day, :n) " +
-            "ON CONFLICT(product_id, day) DO UPDATE SET count = count + :n",
-    )
-    abstract suspend fun addTap(productId: String, day: String, n: Int)
+    @Query("INSERT OR IGNORE INTO tap_count (product_id, day, count) VALUES (:productId, :day, 0)")
+    protected abstract suspend fun insertTapZero(productId: String, day: String)
+
+    @Query("UPDATE tap_count SET count = count + :n WHERE product_id = :productId AND day = :day")
+    protected abstract suspend fun bumpTap(productId: String, day: String, n: Int)
+
+    @Transaction
+    open suspend fun addTap(productId: String, day: String, n: Int) {
+        insertTapZero(productId, day)
+        bumpTap(productId, day, n)
+    }
     @Query("SELECT * FROM tap_count") abstract suspend fun tapCounts(): List<TapCountEntity>
 
     // cutout metrics
