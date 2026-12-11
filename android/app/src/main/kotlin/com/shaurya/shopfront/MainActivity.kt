@@ -9,7 +9,12 @@ import androidx.compose.runtime.getValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shaurya.shopfront.core.Mode
+import com.shaurya.shopfront.display.AppLocale
 import com.shaurya.shopfront.display.DisplayGraph
+import com.shaurya.shopfront.display.PairScreen
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import com.shaurya.shopfront.owner.OwnerGraph
 import com.shaurya.shopfront.update.UpdateHost
 import com.shaurya.shopfront.ui.ChooserScreen
@@ -27,6 +32,8 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
     @Inject lateinit var tokenSource: CredentialManagerTokenSource
     @Inject lateinit var shopHours: ShopHoursStore
+
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(AppLocale.wrap(newBase))
 
     override fun onDestroy() {
         tokenSource.attach(null)
@@ -56,10 +63,14 @@ class MainActivity : ComponentActivity() {
                 val mode by vm.mode.collectAsStateWithLifecycle()
                 when (mode) {
                     null -> Unit
-                    Mode.UNSET -> ChooserScreen(
-                        onSignIn = { vm.choose(Mode.OWNER) }, // placeholder until the sign-in task
-                        onPairTablet = { vm.choose(Mode.DISPLAY) }, // placeholder until the pairing task
-                    )
+                    Mode.UNSET -> {
+                        var pairing by rememberSaveable { mutableStateOf(false) }
+                        if (pairing) PairScreen(onCancel = { pairing = false }) // success sets Mode.DISPLAY itself
+                        else ChooserScreen(
+                            onSignIn = { vm.choose(Mode.OWNER) }, // placeholder until the sign-in task
+                            onPairTablet = { pairing = true },
+                        )
+                    }
                     Mode.OWNER -> UpdateHost { OwnerGraph() }
                     Mode.DISPLAY -> DisplayGraph()
                 }

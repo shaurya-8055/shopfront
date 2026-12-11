@@ -60,6 +60,10 @@ abstract class CatalogDao {
         "ORDER BY p.name_en, p.id")
     abstract fun featured(): Flow<List<ProductWithCover>>
 
+    /** Idle slideshow: products that have a photo, featured first. */
+    @Query("SELECT $COVER WHERE $VISIBLE AND ph.id IS NOT NULL ORDER BY p.is_featured DESC, p.name_en, p.id LIMIT :limit")
+    abstract fun slideshow(limit: Int, includeHidden: Boolean): Flow<List<ProductWithCover>>
+
     @Query("SELECT ph.sha_thumb, ph.sha_medium FROM photo ph JOIN product p ON p.id = ph.product_id " +
         "WHERE ph.deleted = 0 AND p.deleted = 0")
     abstract suspend fun allPhotoShas(): List<PhotoShas>

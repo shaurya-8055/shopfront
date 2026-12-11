@@ -212,4 +212,32 @@
     <string name="admin_bulk_summary_percent">+%1$s%%, round to ₹%2$s, %3$d items</string>
     <string name="admin_pair_revoke_q">Remove %1$s? It will stop working.</string>
     <string name="admin_pair_qr_desc">QR code to scan on the tablet</string>
+    <string name="display_search_hint">Search products</string>
+    <string name="display_all">All</string>
+    <string name="display_featured">Featured</string>
+    <string name="display_scan">Scan</string>
+    <string name="display_lang_toggle" translatable="false">हिंदी / English</string>
+    <string name="display_updated">Last updated %1$s</string>
+    <string name="display_ask_counter" translatable="false">Ask at the counter / काउंटर पर पूछें</string>
+    <string name="display_mrp">MRP %1$s</string>
+    <string name="display_no_results">Nothing found</string>
+    <string name="display_back">Back</string>
+    <string name="display_photo_count">Photo %1$d of %2$d</string>
+    <string name="display_slideshow_empty">Touch the screen to browse</string>
+    <string name="display_slideshow_touch">Touch to browse</string>
+    <string name="display_disconnected">This tablet was disconnected. Pair it again from the hidden settings.</string>
+    <string name="display_sync_title">Loading the catalogue</string>
+    <string name="display_sync_count">%1$d items</string>
+    <string name="display_sync_failed">Could not load the catalogue. Check the internet and try again.</string>
+    <string name="display_sync_retry">Try again</string>
+    <string name="display_pair_again">Pair again</string>
+    <string name="pair_title">Pair this tablet</string>
+    <string name="pair_hint">Point the camera at the QR code on the owner\'s phone</string>
+    <string name="pair_working">Pairing…</string>
+    <string name="pair_invalid">That is not a Shopfront pairing code.</string>
+    <string name="pair_rejected">This code did not work. It may be used or expired. Ask for a new QR code.</string>
+    <string name="pair_lost">Could not confirm the pairing. Ask for a new QR code.</string>
+    <string name="pair_busy">Too many tries. Wait a minute, then scan again.</string>
+    <string name="pair_cancel">Cancel</string>
+    <string name="kiosk_repair">Pair again</string>
 </resources>
