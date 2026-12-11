@@ -6,4 +6,13 @@
     <string name="chooser_pair_tablet">इस टैबलेट को जोड़ें</string>
     <string name="owner_placeholder">मालिक का कैटलॉग</string>
     <string name="display_placeholder">दुकान का डिस्प्ले</string>
+    <string name="signin_title">Google से साइन इन करें</string>
+    <string name="signin_button">साइन इन करें</string>
+    <string name="signin_retry">फिर कोशिश करें</string>
+    <string name="signin_error_network">इंटरनेट नहीं है। कनेक्शन जाँचें और फिर कोशिश करें।</string>
+    <string name="signin_error_generic">कुछ गड़बड़ हो गई। कृपया फिर कोशिश करें।</string>
+    <string name="signin_not_configured">साइन इन अभी तैयार नहीं है</string>
+    <string name="signin_waiting">शौर्य को आपको मंज़ूरी देनी होगी</string>
+    <string name="signin_check_again">फिर जाँचें</string>
+    <string name="signin_disabled">आपकी पहुँच बंद कर दी गई है। कृपया शौर्य से पूछें।</string>
 </resources>

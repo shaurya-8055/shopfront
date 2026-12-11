@@ -6,7 +6,11 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -16,12 +20,15 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** What sign-in and pairing need from sync: a seam so their view models stay unit-testable. */
+fun interface SyncResumer { suspend fun resume() }
+
 @Singleton
 class SyncScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
     private val pull: PullSync,
     private val block: AuthBlock,
-) {
+) : SyncResumer {
     private var scope: CoroutineScope? = null
     private var loop: Job? = null
 
@@ -44,7 +51,7 @@ class SyncScheduler @Inject constructor(
     }
 
     /** Sign-in or pairing succeeded: lift the auth block and pull again. */
-    suspend fun resume() {
+    override suspend fun resume() {
         block.set(false)
         launchLoop()
     }
@@ -64,4 +71,10 @@ class SyncScheduler @Inject constructor(
     suspend fun pullNow(): PullOutcome = pull.pullAll()
 
     private companion object { const val LOOP_MS = 2 * 60 * 1000L }
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class SyncModule {
+    @Binds abstract fun resumer(impl: SyncScheduler): SyncResumer
 }
