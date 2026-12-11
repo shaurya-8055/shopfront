@@ -17,6 +17,8 @@ sealed interface ApiResult<out T> {
     data class Ok<T>(val value: T) : ApiResult<T>
     data class Http(val status: Int, val error: ApiError?) : ApiResult<Nothing>
     data class Network(val cause: Throwable) : ApiResult<Nothing>
+    /** A 2xx body that did not decode. Retrying replays the same bytes, so it cannot help. */
+    data class Decode(val cause: Throwable) : ApiResult<Nothing>
 }
 
 fun parseApiError(body: String?): ApiError? {
@@ -34,7 +36,7 @@ fun parseApiError(body: String?): ApiError? {
     }
 }
 
-/** IOException -> Network. A malformed 2xx body (SerializationException) is also Network: nothing usable came back. */
+/** IOException -> Network. A 2xx body that fails to decode -> Decode. */
 suspend fun <T> call(block: suspend () -> Response<T>): ApiResult<T> = try {
     val r = block()
     if (r.isSuccessful) {
@@ -48,5 +50,5 @@ suspend fun <T> call(block: suspend () -> Response<T>): ApiResult<T> = try {
 } catch (e: IOException) {
     ApiResult.Network(e)
 } catch (e: kotlinx.serialization.SerializationException) {
-    ApiResult.Network(e)
+    ApiResult.Decode(e)
 }

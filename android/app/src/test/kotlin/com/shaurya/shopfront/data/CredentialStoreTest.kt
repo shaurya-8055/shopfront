@@ -22,7 +22,13 @@ class CredentialStoreTest {
 
     private class Rev : Cipherer {
         var broken = false
-        override fun encrypt(plain: ByteArray) = plain.reversedArray()
+        var failEncryptOnce = false
+        var resets = 0
+        override fun reset() { resets++ }
+        override fun encrypt(plain: ByteArray): ByteArray {
+            if (failEncryptOnce) { failEncryptOnce = false; error("keystore hiccup") }
+            return plain.reversedArray()
+        }
         override fun decrypt(data: ByteArray): ByteArray = if (broken) error("key lost") else data.reversedArray()
     }
 
@@ -51,5 +57,29 @@ class CredentialStoreTest {
         val fresh = store(c, ds)
         fresh.ready()
         assertNull(fresh.currentToken()); assertNull(fresh.state.first()!!.me)
+    }
+
+    @Test fun encryptFailureResetsKeyAndRetriesOnce() = runBlocking {
+        val c = Rev().apply { failEncryptOnce = true }
+        val s = store(c, PreferenceDataStoreFactory.create { tmp.newFile("e.preferences_pb") })
+        s.saveSession("s_ok", me)
+        assertEquals(1, c.resets); assertEquals("s_ok", s.currentToken())
+    }
+
+    @Test fun decryptFailureSignsOutAndRemovesStaleKeys() = runBlocking {
+        val c = Rev()
+        val ds = PreferenceDataStoreFactory.create { tmp.newFile("f.preferences_pb") }
+        store(c, ds).saveSession("s_x", me)
+        c.broken = true
+        val fresh = store(c, ds)
+        fresh.ready()
+        assertNull(fresh.currentToken())
+        kotlinx.coroutines.withTimeout(5000) { ds.data.first { p -> p.asMap().keys.none { it.name.startsWith("cred_") } } }
+        Unit
+    }
+
+    @Test fun toStringRedactsSecrets() {
+        val t = Creds("s_secret", "d_secret", "id1", "pbkdf2-hash", me).toString()
+        assertFalse(t.contains("s_secret")); assertFalse(t.contains("d_secret")); assertFalse(t.contains("pbkdf2-hash"))
     }
 }

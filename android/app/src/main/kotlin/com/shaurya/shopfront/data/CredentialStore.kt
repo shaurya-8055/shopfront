@@ -5,6 +5,7 @@ import android.security.keystore.KeyProperties
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.shaurya.shopfront.data.net.ApiJson
 import com.shaurya.shopfront.data.net.UserDto
@@ -13,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.security.KeyStore
@@ -27,11 +29,13 @@ import javax.inject.Singleton
 interface Cipherer {
     fun encrypt(plain: ByteArray): ByteArray
     fun decrypt(data: ByteArray): ByteArray
+    /** Discard the key so the next encrypt makes a fresh one. */
+    fun reset() {}
 }
 
 /** AES-256-GCM, key in the Android Keystore, random 12-byte IV per value, output = IV + ciphertext. */
 class KeystoreCipherer(private val alias: String = "shopfront_creds") : Cipherer {
-    private fun key(): java.security.Key {
+    @Synchronized private fun key(): java.security.Key {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         ks.getKey(alias, null)?.let { return it }
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
@@ -43,6 +47,10 @@ class KeystoreCipherer(private val alias: String = "shopfront_creds") : Cipherer
                     .build()
             )
         }.generateKey()
+    }
+
+    @Synchronized override fun reset() {
+        KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(alias)
     }
 
     override fun encrypt(plain: ByteArray): ByteArray {
@@ -65,7 +73,9 @@ data class Creds(
     val deviceId: String? = null,
     val pinHash: String? = null,
     val me: UserDto? = null,
-)
+) {
+    override fun toString() = "Creds(session=${sessionToken != null}, device=${deviceToken != null}, deviceId=$deviceId, pin=${pinHash != null}, me=${me?.id})"
+}
 
 /**
  * Credentials in DataStore, each value encrypted separately. A value that fails to decrypt
@@ -83,7 +93,19 @@ class CredentialStore(
     private val cache = MutableStateFlow<Creds?>(null)
     val state: StateFlow<Creds?> = cache
 
-    init { scope.launch { store.data.collect { cache.value = decode(it) } } }
+    // Never dies: a read error counts as signed out, so ready() cannot hang.
+    // Any value that fails to decrypt means the key is gone: drop every cred_* key (signed out).
+    init {
+        scope.launch {
+            store.data.catch { emit(emptyPreferences()) }.collect { p ->
+                cache.value = decode(p)
+                if (undecryptable(p)) runCatching { store.edit { e -> ALL.forEach { e.remove(it) } } }
+            }
+        }
+    }
+
+    private fun undecryptable(p: Preferences) =
+        ALL.any { p[it] != null && dec(p, it) == null }
 
     /** Called on the OkHttp thread: memory only. Null until loaded (call [ready] at startup). */
     fun currentToken(): String? = cache.value?.let { it.sessionToken ?: it.deviceToken }
@@ -111,7 +133,15 @@ class CredentialStore(
 
     private fun json(me: UserDto) = ApiJson.encodeToString(UserDto.serializer(), me)
 
-    private fun enc(v: String) = Base64.getEncoder().encodeToString(cipher.encrypt(v.toByteArray()))
+    private fun enc(v: String): String {
+        val bytes = try {
+            cipher.encrypt(v.toByteArray())
+        } catch (_: Exception) {
+            cipher.reset() // lost or invalidated key: make a new one and retry once; a second failure surfaces
+            cipher.encrypt(v.toByteArray())
+        }
+        return Base64.getEncoder().encodeToString(bytes)
+    }
 
     private fun dec(p: Preferences, k: Preferences.Key<String>): String? = p[k]?.let {
         try { String(cipher.decrypt(Base64.getDecoder().decode(it))) } catch (_: Exception) { null }

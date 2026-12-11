@@ -98,10 +98,14 @@ data class PhotoDto(
 
 /** One `/changes` row. [data] is decoded by [kind]; an unknown kind yields null from the accessors. */
 @Serializable
-data class ChangeRow(val kind: String, val seq: Long, val data: JsonObject) {
-    fun category(): CategoryDto? = if (kind == "category") ApiJson.decodeFromJsonElement(CategoryDto.serializer(), data) else null
-    fun product(): ProductDto? = if (kind == "product") ApiJson.decodeFromJsonElement(ProductDto.serializer(), data) else null
-    fun photo(): PhotoDto? = if (kind == "photo") ApiJson.decodeFromJsonElement(PhotoDto.serializer(), data) else null
+data class ChangeRow(val kind: String, val seq: Long, val data: JsonElement) {
+    fun category(): CategoryDto? = decode("category", CategoryDto.serializer())
+    fun product(): ProductDto? = decode("product", ProductDto.serializer())
+    fun photo(): PhotoDto? = decode("photo", PhotoDto.serializer())
+
+    /** Null for another kind or a malformed row; never throws. */
+    private fun <T> decode(k: String, ser: kotlinx.serialization.KSerializer<T>): T? =
+        if (kind != k) null else runCatching { ApiJson.decodeFromJsonElement(ser, data) }.getOrNull()
 }
 
 @Serializable

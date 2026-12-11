@@ -21,7 +21,6 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
-import okhttp3.MediaType.Companion.toMediaType as mt
 
 /** Fixtures are copied from docs/server-api.md (decision S4). */
 class ApiContractTest {
@@ -29,6 +28,7 @@ class ApiContractTest {
     private lateinit var server: MockWebServer
     private lateinit var api: Api
     private lateinit var creds: CredentialStore
+    private lateinit var ds: androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences>
 
     private class FakeCipherer : Cipherer {
         override fun encrypt(plain: ByteArray) = plain.reversedArray()
@@ -37,8 +37,9 @@ class ApiContractTest {
 
     @Before fun setUp() {
         server = MockWebServer().also { it.start() }
+        ds = PreferenceDataStoreFactory.create { tmp.newFile("c.preferences_pb") }
         creds = CredentialStore(
-            PreferenceDataStoreFactory.create { tmp.newFile("c.preferences_pb") },
+            ds,
             FakeCipherer(),
             CoroutineScope(SupervisorJob() + Dispatchers.IO),
         )
@@ -46,7 +47,7 @@ class ApiContractTest {
         api = Retrofit.Builder()
             .baseUrl(server.url("/api/v1/"))
             .client(client)
-            .addConverterFactory(ApiJson.asConverterFactory("application/json".mt()))
+            .addConverterFactory(ApiJson.asConverterFactory("application/json".toMediaType()))
             .build().create(Api::class.java)
     }
 
@@ -61,7 +62,7 @@ class ApiContractTest {
         reply(200, """{"changes":[
           {"kind":"category","seq":1,"data":{"id":"c1","name_en":"Pens","name_hi":null,"sort_order":0,"display_style":"TILES","is_hidden":false,"seq":1,"deleted":false,"updated_at":"2026-12-10T10:00:00.000000000Z","updated_by":"u1","updated_by_name":"Papa"}},
           {"kind":"product","seq":2,"data":{"id":"p1","category_id":"c1","name_en":"Gel pen","name_hi":"जेल पेन","search_aliases":null,"price_paise":1000,"unit":"PIECE","pack_size":null,"mrp_paise":null,"barcode":null,"stock_qty":null,"is_featured":false,"is_hidden":false,"seq":2,"deleted":false,"updated_at":"2026-12-10T10:00:00.000000000Z","updated_by":"u1","updated_by_name":"Papa"}},
-          {"kind":"photo","seq":3,"data":{"id":"ph1","product_id":"p1","position":0,"sha_thumb":"a","sha_medium":"b","sha_full":"c","width":800,"height":800,"created_at":"2026-12-10T10:00:00.000000000Z","seq":3,"deleted":false,"updated_at":"2026-12-10T10:00:00.000000000Z","updated_by":"u1"}},
+          {"kind":"photo","seq":3,"data":{"id":"ph1","product_id":"p1","position":0,"sha_thumb":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","sha_medium":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","sha_full":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","width":800,"height":800,"created_at":"2026-12-10T10:00:00.000000000Z","seq":3,"deleted":false,"updated_at":"2026-12-10T10:00:00.000000000Z","updated_by":"u1"}},
           {"kind":"product","seq":4,"data":{"id":"p2","category_id":"c1","name_en":"Old","name_hi":null,"search_aliases":null,"price_paise":500,"unit":"KG","pack_size":null,"mrp_paise":null,"barcode":null,"stock_qty":null,"is_featured":false,"is_hidden":true,"seq":4,"deleted":true,"updated_at":"2026-12-10T10:00:00.000000000Z","updated_by":null,"updated_by_name":null}},
           {"kind":"coupon","seq":5,"data":{"whatever":1}}],
           "next":5,"has_more":false}""")
@@ -140,5 +141,28 @@ class ApiContractTest {
     @Test fun deleteReturns204AsUnit() = runBlocking {
         server.enqueue(MockResponse().setResponseCode(204))
         assertTrue(call { api.deleteProduct("p1", "k") } is ApiResult.Ok)
+    }
+
+    @Test fun firstRequestOfFreshStoreCarriesStoredSession() = runBlocking {
+        creds.saveSession("s_persisted", user)
+        val fresh = CredentialStore(ds, FakeCipherer(), CoroutineScope(SupervisorJob() + Dispatchers.IO))
+        val client = OkHttpClient.Builder().addInterceptor(AuthInterceptor(fresh)).build()
+        val api2 = Retrofit.Builder().baseUrl(server.url("/api/v1/")).client(client)
+            .addConverterFactory(ApiJson.asConverterFactory("application/json".toMediaType())).build().create(Api::class.java)
+        reply(200, """{"id":"u1","email":"a@b.c","display_name":"Papa","role":"OWNER","status":"ACTIVE"}""")
+        call { api2.me() } // immediately, before the store has necessarily loaded
+        assertEquals("Bearer s_persisted", server.takeRequest().getHeader("Authorization"))
+    }
+
+    @Test fun badSuccessBodyIsDecodeNotNetwork() = runBlocking {
+        reply(200, """{"changes":"nope"}""")
+        assertTrue(call { api.changes(0, 10) } is ApiResult.Decode)
+    }
+
+    @Test fun unknownKindWithNonObjectDataDoesNotFailPageAndBadKnownDataGivesNull() = runBlocking {
+        reply(200, """{"changes":[{"kind":"coupon","seq":1,"data":"str"},{"kind":"product","seq":2,"data":{"id":1}}],"next":2,"has_more":false}""")
+        val page = (call { api.changes(0, 10) } as ApiResult.Ok).value
+        assertEquals(null, page.changes[0].product())
+        assertEquals(null, page.changes[1].product())
     }
 }
