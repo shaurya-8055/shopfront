@@ -140,4 +140,5 @@
     <string name="attention_discard">Discard my change</string>
     <string name="attention_retry">Retry</string>
     <string name="attention_failed">Could not finish. Check the internet and try again.</string>
+    <string name="owner_photo_error">Could not add the photos. Try again.</string>
 </resources>

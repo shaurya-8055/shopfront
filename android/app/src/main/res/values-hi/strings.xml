@@ -140,4 +140,5 @@
     <string name="attention_discard">मेरा बदलाव हटाएँ</string>
     <string name="attention_retry">दोबारा भेजें</string>
     <string name="attention_failed">पूरा नहीं हो सका। इंटरनेट देखकर दोबारा कोशिश करें।</string>
+    <string name="owner_photo_error">फ़ोटो नहीं जुड़ सकीं। दोबारा कोशिश करें।</string>
 </resources>

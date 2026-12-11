@@ -119,6 +119,7 @@ fun ProductEditScreen(vm: ProductEditViewModel, productId: String?, onClose: () 
             if (vm.photos.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(vm.photos, key = { it.id }) { AsyncImage(photoModel(context, it.shaThumb), null, Modifier.size(72.dp)) }
             }
+            vm.error?.let { Text(stringResource(R.string.owner_photo_error), color = MaterialTheme.colorScheme.error) }
             OutlinedButton(onClick = { capturing = true }, enabled = vm.photoRoom > 0, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                 Text(stringResource(R.string.owner_add_photos))
             }

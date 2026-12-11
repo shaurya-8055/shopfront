@@ -54,10 +54,13 @@ class CatalogRepository(
     /** The signed-in user's id: stamped on every queued op (rule 17). */
     private val actor: suspend () -> String?,
     private val kick: () -> Unit,
+    /** The signed-in user's display name: stamped as `updatedByName` on local edits (C9). */
+    private val actorName: suspend () -> String? = { null },
 ) {
     @Inject constructor(
         @ApplicationContext context: Context, db: AppDatabase, api: Api, store: RoomOutboxStore, creds: CredentialStore,
-    ) : this(db, api, store, { creds.ready(); creds.state.value?.me?.id }, { OutboxWorker.enqueue(context) })
+    ) : this(db, api, store, { creds.ready(); creds.state.value?.me?.id }, { OutboxWorker.enqueue(context) },
+        { creds.ready(); creds.state.value?.me?.displayName })
 
     private val catalog = db.catalogDao()
     private val outbox = db.outboxDao()
@@ -78,7 +81,7 @@ class CatalogRepository(
             Uuid7.next(), categoryId, nameEn, pricePaise, unit, nameHi, searchAliases, packSize, mrpPaise,
             barcode, stockQty, isFeatured, isHidden,
         )
-        write { catalog.upsertProducts(listOf(body.toLocal())); queue(CreateProduct(body)) }
+        write { catalog.upsertProducts(listOf(body.toLocal(actorName()))); queue(CreateProduct(body)) }
         return body.id
     }
 
@@ -87,7 +90,7 @@ class CatalogRepository(
         write {
             val sort = (catalog.maxCategorySort() ?: -1) + 1 // explicit, so the local row and the server's agree
             val body = CreateCategoryBody(id, nameEn, displayStyle, nameHi, sort, isHidden)
-            catalog.upsertCategories(listOf(CategoryEntity(id, nameEn, nameHi, sort, displayStyle, isHidden, 0, false, stamp(), null, null)))
+            catalog.upsertCategories(listOf(CategoryEntity(id, nameEn, nameHi, sort, displayStyle, isHidden, 0, false, stamp(), null, actorName())))
             queue(CreateCategory(body))
         }
         return id
@@ -105,26 +108,26 @@ class CatalogRepository(
             "sort_order" -> r.copy(sortOrder = v.str()!!.toInt())
             else -> throw IllegalArgumentException("not patchable: $k")
         }
-        catalog.upsertCategories(listOf(r.copy(updatedAt = stamp())))
+        catalog.upsertCategories(listOf(r.copy(updatedAt = stamp(), updatedByName = actorName())))
         queue(PatchCategory(id, patch))
     }
 
     /** [patch] uses server key names (`name_en`, `barcode`, ...); a null value clears the field. Never `price_paise`. */
     suspend fun patchProduct(id: String, patch: JsonObject) = write {
         val p = catalog.productById(id) ?: error("no product $id")
-        catalog.upsertProducts(listOf(p.patched(patch)))
+        catalog.upsertProducts(listOf(p.patched(patch, actorName())))
         queue(PatchProduct(id, patch))
     }
 
     suspend fun setPrice(id: String, newPaise: Long) = write {
         val p = catalog.productById(id) ?: error("no product $id")
-        catalog.upsertProducts(listOf(p.copy(pricePaise = newPaise, updatedAt = stamp())))
+        catalog.upsertProducts(listOf(p.copy(pricePaise = newPaise, updatedAt = stamp(), updatedByName = actorName())))
         queue(SetPrice(id, newPaise, basePaise = p.pricePaise))
     }
 
     suspend fun deleteProduct(id: String) = write {
         val p = catalog.productById(id) ?: error("no product $id")
-        catalog.upsertProducts(listOf(p.copy(deleted = true, updatedAt = stamp())))
+        catalog.upsertProducts(listOf(p.copy(deleted = true, updatedAt = stamp(), updatedByName = actorName())))
         queue(DeleteProduct(id))
     }
 
@@ -180,7 +183,7 @@ class CatalogRepository(
         return write {
             val queued = store.reissue(opId, editedOp, Uuid7.next(), System.currentTimeMillis(), actor())
             if (queued) when (editedOp) {
-                is CreateProduct -> catalog.upsertProducts(listOf(editedOp.body.toLocal()))
+                is CreateProduct -> catalog.upsertProducts(listOf(editedOp.body.toLocal(actorName())))
                 is SetPrice -> catalog.productById(editedOp.productId)?.let {
                     catalog.upsertProducts(listOf(it.copy(pricePaise = editedOp.newPaise)))
                 }
@@ -278,16 +281,16 @@ class CatalogRepository(
         }
     }
 
-    private fun CreateProductBody.toLocal() = ProductEntity(
+    private fun CreateProductBody.toLocal(by: String?) = ProductEntity(
         id, categoryId, nameEn, nameHi, searchAliases, pricePaise, unit ?: "PIECE", packSize, mrpPaise, barcode,
-        stockQty, isFeatured ?: false, isHidden ?: false, 0, false, stamp(), null, null,
+        stockQty, isFeatured ?: false, isHidden ?: false, 0, false, stamp(), null, by,
     )
 }
 
 private fun JsonElement.str(): String? = if (this is JsonNull) null else jsonPrimitive.content
 
 /** Applies a server-keyed PATCH body to the local row, the same way the server will. */
-internal fun ProductEntity.patched(patch: JsonObject): ProductEntity {
+internal fun ProductEntity.patched(patch: JsonObject, by: String? = null): ProductEntity {
     var r = this
     for ((k, v) in patch) r = when (k) {
         "category_id" -> r.copy(categoryId = v.str()!!)
@@ -303,7 +306,7 @@ internal fun ProductEntity.patched(patch: JsonObject): ProductEntity {
         "is_hidden" -> r.copy(isHidden = v.str()!!.toBoolean())
         else -> throw IllegalArgumentException("not patchable: $k") // price goes through setPrice
     }
-    return r.copy(updatedAt = Instant.now().toString())
+    return r.copy(updatedAt = Instant.now().toString(), updatedByName = by)
 }
 
 /** The queue entries for a batch of shots: per shot 3 UploadMedia (320, 800, 1600) then its AddPhoto. */

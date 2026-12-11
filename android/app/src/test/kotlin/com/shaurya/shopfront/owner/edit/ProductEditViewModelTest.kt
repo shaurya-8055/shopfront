@@ -7,7 +7,9 @@ import com.shaurya.shopfront.data.db.ProductWithPhotos
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import com.shaurya.shopfront.data.db.PhotoEntity
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -21,6 +23,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
+private fun photo(pos: Int) = PhotoEntity("ph$pos", "P1", pos, "s", "s", "s", 1, 1, "t", 1, false, "t", null)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProductEditViewModelTest {
     private class Fake(val existing: ProductEntity? = null, val byCode: ProductEntity? = null) : ProductEditData {
@@ -28,7 +32,9 @@ class ProductEditViewModelTest {
         val patches = mutableListOf<JsonObject>()
         val prices = mutableListOf<Long>()
         val photos = mutableListOf<List<ProcessedShot>>()
-        override fun product(id: String): Flow<ProductWithPhotos?> = flowOf(existing?.let { ProductWithPhotos(it, emptyList()) })
+        val state = MutableStateFlow(existing?.let { ProductWithPhotos(it, emptyList()) })
+        var failAdd = false
+        override fun product(id: String): Flow<ProductWithPhotos?> = state
         override fun categories(): Flow<List<CategoryEntity>> = flowOf(emptyList())
         override suspend fun byBarcode(code: String) = byCode?.takeIf { it.barcode == code }
         override suspend fun createProduct(
@@ -40,8 +46,18 @@ class ProductEditViewModelTest {
         }
         override suspend fun patchProduct(id: String, patch: JsonObject) { patches += patch }
         override suspend fun setPrice(id: String, newPaise: Long) { prices += newPaise }
-        override suspend fun addPhotos(id: String, shots: List<ProcessedShot>) { photos += shots }
+        override suspend fun addPhotos(id: String, shots: List<ProcessedShot>) {
+            if (failAdd) error("repository refused")
+            val cur = state.value!!
+            // like the repository: max live position + 1, at most 4 positions
+            var pos = (cur.photos.maxOfOrNull { it.position } ?: -1) + 1
+            require(pos + shots.size <= 4) { "a product holds at most 4 photos" }
+            photos += shots
+            state.value = cur.copy(photos = cur.photos + shots.map { photo(pos++) })
+        }
     }
+
+    private fun shot() = ProcessedShot(emptyMap(), emptyMap(), 1, 1, false, 0)
 
     private fun product(barcode: String? = null, nameHi: String? = "हिं") = ProductEntity(
         "P1", "c1", "Pen", nameHi, null, 1000, "PIECE", null, null, barcode, null, false, false, 1, false, "t", null, null,
@@ -130,5 +146,33 @@ class ProductEditViewModelTest {
         assertNull(v.openProduct)
         v.onBarcode("8901234")
         assertEquals("8901234", v.form.barcode)
+    }
+
+    @Test fun aSecondBatchIsCappedByTheSlotsLeft() {
+        val f = Fake(existing = product())
+        val v = vm(f, "P1")
+        v.onShots(List(3) { shot() })
+        assertEquals(1, v.photoRoom)
+        v.onShots(List(2) { shot() }) // only one fits
+        assertEquals(4, f.state.value!!.photos.size)
+        assertEquals(0, v.photoRoom)
+        assertNull(v.error)
+    }
+
+    @Test fun aGapInPositionsLeavesNoSlotsAndNeverCrashes() {
+        val f = Fake(existing = product())
+        f.state.value = f.state.value!!.copy(photos = listOf(photo(0), photo(3))) // max position 3: the repository would place at 4
+        val v = vm(f, "P1")
+        assertEquals(0, v.photoRoom)
+        v.onShots(listOf(shot()))
+        assertTrue(f.photos.isEmpty())
+        assertNull(v.error)
+    }
+
+    @Test fun aRepositoryFailureShowsAMessageInsteadOfCrashing() {
+        val f = Fake(existing = product()).also { it.failAdd = true }
+        val v = vm(f, "P1")
+        v.onShots(listOf(shot()))
+        assertTrue(v.error != null)
     }
 }
