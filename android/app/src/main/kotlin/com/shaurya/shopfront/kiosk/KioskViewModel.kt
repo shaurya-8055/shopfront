@@ -1,9 +1,6 @@
 package com.shaurya.shopfront.kiosk
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.intPreferencesKey
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shaurya.shopfront.data.CredentialStore
@@ -15,40 +12,39 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalTime
 import javax.inject.Inject
 
 @HiltViewModel
 class KioskViewModel @Inject constructor(
-    private val store: DataStore<Preferences>,
+    private val prefs: ShopHoursStore,
     private val creds: CredentialStore,
 ) : ViewModel() {
-    private val openKey = intPreferencesKey("kiosk_open") // minutes since midnight
-    private val closeKey = intPreferencesKey("kiosk_close")
-    private val default = ShopHours()
+    private val lockout = PinLockout()
 
-    val hours: StateFlow<ShopHours> = store.data.map {
-        ShopHours(
-            it[openKey]?.let { m -> LocalTime.ofSecondOfDay(m * 60L) } ?: default.open,
-            it[closeKey]?.let { m -> LocalTime.ofSecondOfDay(m * 60L) } ?: default.close,
-        )
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, default)
+    val hours: StateFlow<ShopHours> = prefs.hours.stateIn(viewModelScope, SharingStarted.Eagerly, ShopHours())
 
-    fun setHours(h: ShopHours) {
-        viewModelScope.launch {
-            store.edit {
-                it[openKey] = h.open.hour * 60 + h.open.minute
-                it[closeKey] = h.close.hour * 60 + h.close.minute
-            }
-        }
-    }
+    /** null until loaded. */
+    val exited: StateFlow<Boolean?> = prefs.exited.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    /** PBKDF2 takes a moment, so it runs off the main thread. */
+    /** null until loaded; false means there is no PIN, so the kiosk must not lock. */
+    val paired: StateFlow<Boolean?> =
+        creds.state.map { c -> c?.let { it.pinHash != null } }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun setHours(h: ShopHours) { viewModelScope.launch { prefs.setHours(h) } }
+
+    fun setExited(v: Boolean) { viewModelScope.launch { prefs.setExited(v) } }
+
+    fun lockedSeconds(): Int = ((lockout.remainingMs(SystemClock.elapsedRealtime()) + 999) / 1000).toInt()
+
+    /** PBKDF2 takes a moment, so it runs off the main thread. A locked-out attempt is refused unchecked. */
     fun checkPin(pin: String, result: (Boolean) -> Unit) {
+        if (lockedSeconds() > 0) return result(false)
         viewModelScope.launch {
             creds.ready()
             val hash = creds.state.value?.pinHash
-            result(hash != null && withContext(Dispatchers.Default) { PinHash.verify(pin, hash) })
+            val ok = hash != null && withContext(Dispatchers.Default) { PinHash.verify(pin, hash) }
+            if (ok) lockout.recordSuccess() else lockout.recordFailure(SystemClock.elapsedRealtime())
+            result(ok)
         }
     }
 }

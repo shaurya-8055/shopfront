@@ -1,5 +1,6 @@
 package com.shaurya.shopfront
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -12,12 +13,33 @@ import com.shaurya.shopfront.display.DisplayGraph
 import com.shaurya.shopfront.owner.OwnerGraph
 import com.shaurya.shopfront.ui.ChooserScreen
 import com.shaurya.shopfront.ui.theme.ShopfrontTheme
+import androidx.lifecycle.lifecycleScope
+import com.shaurya.shopfront.kiosk.ShopHoursStore
+import com.shaurya.shopfront.kiosk.WakeAlarm
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var shopHours: ShopHoursStore
+
+    /** The wake alarm opens us with an extra: light the screen, then set up tomorrow's alarm. */
+    private fun handleWake(intent: Intent?) {
+        if (intent?.getBooleanExtra(WakeAlarm.EXTRA_WAKE, false) != true) return
+        WakeAlarm.onWakeIntent(this, intent)
+        lifecycleScope.launch { WakeAlarm.schedule(this@MainActivity, shopHours.hours.first()) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleWake(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleWake(intent)
         enableEdgeToEdge()
         setContent {
             ShopfrontTheme {

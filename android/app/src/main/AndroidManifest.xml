@@ -14,19 +14,25 @@
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Lets the device-owner kiosk make this the HOME app. -->
+        </activity>
+        <!-- Off until kiosk turns it on (device owner only): then it is the HOME app, never on family phones. -->
+        <activity-alias
+            android:name=".HomeAlias"
+            android:enabled="false"
+            android:exported="true"
+            android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-        </activity>
-        <activity android:name=".kiosk.WakeActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        </activity-alias>
         <receiver
             android:name=".kiosk.ShopfrontAdminReceiver"
             android:exported="true"

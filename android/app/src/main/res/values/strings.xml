@@ -19,4 +19,10 @@
     <string name="kiosk_check_update">Check for update</string>
     <string name="kiosk_exit">Exit kiosk</string>
     <string name="kiosk_remove_owner">Remove device owner</string>
+    <string name="kiosk_pin_locked">Too many wrong PINs. Try again in %1$d s</string>
+    <string name="kiosk_not_paired">Not paired: kiosk lock off</string>
+    <string name="kiosk_enter">Enter kiosk</string>
+    <string name="kiosk_remove_title">Remove device owner?</string>
+    <string name="kiosk_remove_body">This can only be undone by a factory reset of the tablet. Kiosk mode will stop.</string>
+    <string name="kiosk_remove_confirm">Remove</string>
 </resources>

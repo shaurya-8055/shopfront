@@ -12,6 +12,10 @@ class PinHashTest {
     @Test fun paddedInputAccepted() =
         assertTrue(PinHash.verify("123456", "pbkdf2-sha256\$100000\$c2hvcGZyb250LXRlc3QtMQ==\$ZY/ufcTChXZ1RqlZ5l7xEukhWboguSihTusqBHchGUc="))
 
+    @Test fun iterationsOverCapIsFalse() = assertFalse(
+        PinHash.verify("123456", "pbkdf2-sha256\$2000000\$c2hvcGZyb250LXRlc3QtMQ\$ZY/ufcTChXZ1RqlZ5l7xEukhWboguSihTusqBHchGUc"),
+    )
+
     @Test fun malformedIsFalse() {
         listOf(
             "", "garbage", "a\$b\$c\$d", "pbkdf2-sha256\$x\$c2hv\$ZZ", "pbkdf2-sha256\$100000\$!!!\$!!!",

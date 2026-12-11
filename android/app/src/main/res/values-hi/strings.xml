@@ -19,4 +19,10 @@
     <string name="kiosk_check_update">अपडेट जाँचें</string>
     <string name="kiosk_exit">कियोस्क से बाहर निकलें</string>
     <string name="kiosk_remove_owner">डिवाइस ओनर हटाएँ</string>
+    <string name="kiosk_pin_locked">बहुत गलत पिन। %1$d सेकंड बाद फिर कोशिश करें</string>
+    <string name="kiosk_not_paired">जोड़ा नहीं गया: कियोस्क लॉक बंद</string>
+    <string name="kiosk_enter">कियोस्क चालू करें</string>
+    <string name="kiosk_remove_title">डिवाइस ओनर हटाएँ?</string>
+    <string name="kiosk_remove_body">इसे केवल टैबलेट को फ़ैक्टरी रीसेट करके ही वापस किया जा सकता है। कियोस्क बंद हो जाएगा।</string>
+    <string name="kiosk_remove_confirm">हटाएँ</string>
 </resources>

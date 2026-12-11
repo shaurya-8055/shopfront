@@ -32,11 +32,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -78,7 +80,7 @@ fun ShopHoursEffect(hours: ShopHours) {
             delay(30_000)
         }
     }
-    LaunchedEffect(hours) { WakeAlarm.schedule(context, hours) }
+    LaunchedEffect(hours, open) { WakeAlarm.schedule(context, hours) }
     DisposableEffect(open) {
         val window = context.activity()?.window
         if (open) window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -90,33 +92,69 @@ fun ShopHoursEffect(hours: ShopHours) {
 /**
  * Everything the display screen needs for kiosk mode: lock task, shop-hours screen/alarm,
  * and the hidden corner that leads to PIN -> settings. Place it over the screen content.
+ * Never locks while there is no PIN (unpaired) or after "Exit kiosk" (persisted).
  */
 @Composable
 fun KioskChrome(onResync: () -> Unit, onCheckUpdate: () -> Unit, vm: KioskViewModel = hiltViewModel()) {
     val activity = LocalContext.current.activity()
     val hours by vm.hours.collectAsState()
-    var step by remember { mutableStateOf(0) } // 0 idle, 1 PIN, 2 settings
-    LaunchedEffect(Unit) { activity?.let(KioskController::enter) }
+    val paired by vm.paired.collectAsState()
+    val exited by vm.exited.collectAsState()
+    var step by remember { mutableIntStateOf(0) } // 0 idle, 1 PIN, 2 settings
+    LaunchedEffect(paired, exited) {
+        if (paired == true && exited == false) activity?.let(KioskController::enter)
+    }
     ShopHoursEffect(hours)
+    if (paired == false) {
+        Box(Modifier.fillMaxWidth().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+            Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.small) {
+                Text(stringResource(R.string.kiosk_not_paired), Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+            }
+        }
+    }
     HiddenExitCorner(onTriggered = { step = 1 })
-    if (step == 1) PinDialog(check = vm::checkPin, onDismiss = { step = 0 }, onOk = { step = 2 })
+    if (step == 1) {
+        PinDialog(check = vm::checkPin, lockedSeconds = vm::lockedSeconds, onDismiss = { step = 0 }, onOk = { step = 2 })
+    }
     if (step == 2) {
         KioskSettingsScreen(
             hours = hours,
             onHours = vm::setHours,
             onResync = onResync,
             onCheckUpdate = onCheckUpdate,
-            onExitKiosk = { activity?.let(KioskController::exit); step = 0 },
-            onRemoveOwner = { activity?.let { KioskController.exit(it); KioskController.removeDeviceOwner(it) }; step = 0 },
+            onEnterKiosk = {
+                vm.setExited(false)
+                if (paired == true) activity?.let(KioskController::enter)
+                step = 0
+            },
+            onExitKiosk = { activity?.let(KioskController::exit); vm.setExited(true); step = 0 },
+            onRemoveOwner = {
+                activity?.let { KioskController.exit(it); KioskController.removeDeviceOwner(it) }
+                vm.setExited(true)
+                step = 0
+            },
             onClose = { step = 0 },
         )
     }
 }
 
 @Composable
-fun PinDialog(check: (String, (Boolean) -> Unit) -> Unit, onDismiss: () -> Unit, onOk: () -> Unit) {
+fun PinDialog(
+    check: (String, (Boolean) -> Unit) -> Unit,
+    lockedSeconds: () -> Int,
+    onDismiss: () -> Unit,
+    onOk: () -> Unit,
+) {
     var pin by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
+    var checking by remember { mutableStateOf(false) }
+    var wait by remember { mutableIntStateOf(lockedSeconds()) }
+    LaunchedEffect(wait) {
+        if (wait > 0) {
+            delay(1000)
+            wait = lockedSeconds()
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.kiosk_pin_title)) },
@@ -125,16 +163,25 @@ fun PinDialog(check: (String, (Boolean) -> Unit) -> Unit, onDismiss: () -> Unit,
                 value = pin,
                 onValueChange = { v -> pin = v.filter(Char::isDigit).take(6); wrong = false },
                 singleLine = true,
-                isError = wrong,
-                supportingText = { if (wrong) Text(stringResource(R.string.kiosk_pin_wrong)) },
+                isError = wrong || wait > 0,
+                supportingText = {
+                    if (wait > 0) Text(stringResource(R.string.kiosk_pin_locked, wait))
+                    else if (wrong) Text(stringResource(R.string.kiosk_pin_wrong))
+                },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
             )
         },
         confirmButton = {
             TextButton(
-                enabled = pin.length == 6,
-                onClick = { check(pin) { ok -> if (ok) onOk() else { wrong = true; pin = "" } } },
+                enabled = pin.length == 6 && !checking && wait == 0,
+                onClick = {
+                    checking = true
+                    check(pin) { ok ->
+                        checking = false
+                        if (ok) onOk() else { wrong = true; pin = ""; wait = lockedSeconds() }
+                    }
+                },
                 modifier = Modifier.heightIn(min = 56.dp),
             ) { Text(stringResource(R.string.kiosk_pin_ok)) }
         },
@@ -152,12 +199,28 @@ fun KioskSettingsScreen(
     onHours: (ShopHours) -> Unit,
     onResync: () -> Unit,
     onCheckUpdate: () -> Unit,
+    onEnterKiosk: () -> Unit,
     onExitKiosk: () -> Unit,
     onRemoveOwner: () -> Unit,
     onClose: () -> Unit,
 ) {
     var picking by remember { mutableStateOf<Boolean?>(null) } // true = open, false = close
-    Surface(Modifier.fillMaxSize()) {
+    var confirmRemove by remember { mutableStateOf(false) }
+    var touches by remember { mutableIntStateOf(0) }
+    LaunchedEffect(touches) { // close after 60 s without a touch
+        delay(60_000)
+        onClose()
+    }
+    Surface(
+        Modifier.fillMaxSize().pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    awaitPointerEvent(PointerEventPass.Initial)
+                    touches++
+                }
+            }
+        },
+    ) {
         Column(Modifier.safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(stringResource(R.string.kiosk_settings_title), style = MaterialTheme.typography.headlineMedium)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -171,10 +234,28 @@ fun KioskSettingsScreen(
             }
             Button(onClick = onResync, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.kiosk_resync)) }
             Button(onClick = onCheckUpdate, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.kiosk_check_update)) }
+            Button(onClick = onEnterKiosk, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.kiosk_enter)) }
             Button(onClick = onExitKiosk, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.kiosk_exit)) }
-            OutlinedButton(onClick = onRemoveOwner, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.kiosk_remove_owner)) }
+            OutlinedButton(onClick = { confirmRemove = true }, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.kiosk_remove_owner)) }
             TextButton(onClick = onClose, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.kiosk_back)) }
         }
+    }
+    if (confirmRemove) {
+        AlertDialog(
+            onDismissRequest = { confirmRemove = false },
+            title = { Text(stringResource(R.string.kiosk_remove_title)) },
+            text = { Text(stringResource(R.string.kiosk_remove_body)) },
+            confirmButton = {
+                TextButton(onClick = { confirmRemove = false; onRemoveOwner() }, Modifier.heightIn(min = 56.dp)) {
+                    Text(stringResource(R.string.kiosk_remove_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmRemove = false }, Modifier.heightIn(min = 56.dp)) {
+                    Text(stringResource(R.string.kiosk_cancel))
+                }
+            },
+        )
     }
     picking?.let { isOpen ->
         TimeDialog(
