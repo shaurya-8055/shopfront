@@ -54,10 +54,9 @@ jobs:
           api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
-          # API 34 google_apis often missed the default 600 s boot on 2 cores: use the runner's 4 cores.
-          cores: 4
-          ram-size: 4096M
-          emulator-boot-timeout: 900
+          # API 34's default userdata partition (7.3 GB) is bigger than the runner's free disk (~6.9 GB):
+          # the emulator died with "Not enough space to create userdata partition". 4 GB is plenty for the tests.
+          disk-size: 4096M
           disable-animations: true
           working-directory: android
           script: ./gradlew :app:connectedDebugAndroidTest # benchmarks run only on the real tablet
