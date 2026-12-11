@@ -7,3 +7,8 @@ local.properties
 build/
 .gradle/
 .superpowers/
+
+# Android
+android/.kotlin/
+*.iml
+.idea/

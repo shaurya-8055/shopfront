@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Shopfront</string>
+    <string name="chooser_title">Shopfront में आपका स्वागत है</string>
+    <string name="chooser_sign_in">साइन इन करें</string>
+    <string name="chooser_pair_tablet">इस टैबलेट को जोड़ें</string>
+    <string name="owner_placeholder">मालिक का कैटलॉग</string>
+    <string name="display_placeholder">दुकान का डिस्प्ले</string>
+</resources>

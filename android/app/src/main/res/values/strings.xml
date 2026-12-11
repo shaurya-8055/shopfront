@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Shopfront</string>
+    <string name="chooser_title">Welcome to Shopfront</string>
+    <string name="chooser_sign_in">Sign in</string>
+    <string name="chooser_pair_tablet">Pair this tablet</string>
+    <string name="owner_placeholder">Owner catalogue</string>
+    <string name="display_placeholder">Shop display</string>
+</resources>
