@@ -15,6 +15,7 @@ import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.util.Size
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
@@ -70,6 +71,7 @@ import com.shaurya.shopfront.core.model.ProcessedShot
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import javax.inject.Inject
 
 /** [mask] is the latest mask (cutout or last touch-up), so the next touch-up starts from it. */
@@ -139,6 +141,19 @@ fun CaptureScreen(onDone: (List<ProcessedShot>) -> Unit, onCancel: () -> Unit, v
     }
 
     var retakeSlot by remember { mutableStateOf<Int?>(null) }
+    val scope = rememberCoroutineScope()
+    val free = MAX_SHOTS - vm.shots.size
+    val onPicked: (List<Uri>) -> Unit = { uris ->
+        scope.launch {
+            uris.take(MAX_SHOTS - vm.shots.size).forEach { uri ->
+                try { vm.captureError = false; vm.add(decodeGalleryImage(context, uri), null) }
+                catch (e: CancellationException) { throw e } catch (e: Exception) { vm.captureError = true }
+            }
+        }
+    }
+    val pickOne = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { onPicked(listOfNotNull(it)) }
+    // PickMultipleVisualMedia requires maxItems >= 2; the single picker covers free == 1 (the button is disabled at 0).
+    val pickMany = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(free.coerceAtLeast(2)), onPicked)
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (granted) {
@@ -194,6 +209,14 @@ fun CaptureScreen(onDone: (List<ProcessedShot>) -> Unit, onCancel: () -> Unit, v
                 }
             }
         }
+        OutlinedButton(
+            onClick = {
+                val req = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                if (free == 1) pickOne.launch(req) else pickMany.launch(req)
+            },
+            enabled = free > 0 && vm.shots.none { it == null },
+            modifier = Modifier.padding(horizontal = 8.dp),
+        ) { Text(stringResource(R.string.photo_gallery)) }
         Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.photo_cancel)) }
             Button(onClick = { onDone(vm.result()) }, enabled = vm.result().isNotEmpty() && vm.shots.none { it == null }, modifier = Modifier.weight(1f)) {

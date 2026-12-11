@@ -132,5 +132,5 @@ class PhotoPipeline @Inject constructor(
         }
     }
 
-    private companion object { const val MAX_SIDE = 2048 }
+    companion object { const val MAX_SIDE = 2048 }
 }

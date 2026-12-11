@@ -1,0 +1,22 @@
+package com.shaurya.shopfront.camera
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import android.net.Uri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** Smallest sample size that brings the longer edge to at most [maxEdge]; 1 when it already fits. */
+fun sampleSizeFor(width: Int, height: Int, maxEdge: Int): Int {
+    val longest = maxOf(width, height)
+    return if (longest <= maxEdge) 1 else (longest + maxEdge - 1) / maxEdge
+}
+
+/** Decodes [uri] off the main thread, EXIF-rotated and downsampled to the pipeline's input size. Throws on failure. */
+suspend fun decodeGalleryImage(context: Context, uri: Uri): Bitmap = withContext(Dispatchers.IO) {
+    ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
+        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        decoder.setTargetSampleSize(sampleSizeFor(info.size.width, info.size.height, PhotoPipeline.MAX_SIDE))
+    }
+}
