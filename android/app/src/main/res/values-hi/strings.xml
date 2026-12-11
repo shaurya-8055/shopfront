@@ -6,4 +6,24 @@
     <string name="chooser_pair_tablet">इस टैबलेट को जोड़ें</string>
     <string name="owner_placeholder">मालिक का कैटलॉग</string>
     <string name="display_placeholder">दुकान का डिस्प्ले</string>
+    <string name="photo_front">सामने</string>
+    <string name="photo_back">पीछे</string>
+    <string name="photo_side">साइड</string>
+    <string name="photo_detail">डिटेल</string>
+    <string name="photo_capture">फ़ोटो लें</string>
+    <string name="photo_done">पूरा हुआ</string>
+    <string name="photo_touch_up">ठीक करें</string>
+    <string name="photo_retake">दोबारा लें</string>
+    <string name="photo_processing">फ़ोटो बन रही है…</string>
+    <string name="photo_failed_note">सामान नहीं मिला। बीच का हिस्सा काट लिया है। दोबारा लें या ठीक करें।</string>
+    <string name="photo_camera_denied">प्रोडक्ट की फ़ोटो लेने के लिए कैमरे की अनुमति चाहिए।</string>
+    <string name="photo_allow_camera">कैमरा चालू करें</string>
+    <string name="photo_cancel">रद्द करें</string>
+    <string name="photo_erase">मिटाएँ</string>
+    <string name="photo_restore">वापस लाएँ</string>
+    <string name="photo_undo">पीछे जाएँ</string>
+    <string name="photo_brush_size">ब्रश का साइज़</string>
+    <string name="photo_apply">लगाएँ</string>
+    <string name="photo_error">फ़ोटो में कुछ गड़बड़ हुई। फिर कोशिश करें।</string>
+    <string name="photo_max_shots">ज़्यादा से ज़्यादा 4 फ़ोटो</string>
 </resources>

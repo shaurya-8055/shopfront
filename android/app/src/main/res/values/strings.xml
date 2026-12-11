@@ -6,4 +6,24 @@
     <string name="chooser_pair_tablet">Pair this tablet</string>
     <string name="owner_placeholder">Owner catalogue</string>
     <string name="display_placeholder">Shop display</string>
+    <string name="photo_front">Front</string>
+    <string name="photo_back">Back</string>
+    <string name="photo_side">Side</string>
+    <string name="photo_detail">Detail</string>
+    <string name="photo_capture">Take photo</string>
+    <string name="photo_done">Done</string>
+    <string name="photo_touch_up">Touch up</string>
+    <string name="photo_retake">Retake</string>
+    <string name="photo_processing">Making the photo…</string>
+    <string name="photo_failed_note">Could not find the item. Cropped the middle instead. Retake or touch up.</string>
+    <string name="photo_camera_denied">Camera permission is needed to take product photos.</string>
+    <string name="photo_allow_camera">Allow camera</string>
+    <string name="photo_cancel">Cancel</string>
+    <string name="photo_erase">Erase</string>
+    <string name="photo_restore">Restore</string>
+    <string name="photo_undo">Undo</string>
+    <string name="photo_brush_size">Brush size</string>
+    <string name="photo_apply">Apply</string>
+    <string name="photo_error">Something went wrong with the photo. Try again.</string>
+    <string name="photo_max_shots">Up to 4 photos</string>
 </resources>
