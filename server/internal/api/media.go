@@ -78,7 +78,7 @@ func (a *app) putMedia(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"sha": sha, "size": n})
 		return
 	}
-	// 0644: CreateTemp makes 0600, and the web server that serves these files runs as another user.
+	// 0644: CreateTemp makes 0600, and files must stay readable by whoever inspects them; Go serves them, so 0644 is for operators and backups.
 	// One after another, rename last: a failed step must never publish a file.
 	for _, step := range []func() error{f.Sync, f.Close, func() error { return os.Chmod(f.Name(), 0o644) }, func() error { return os.Rename(f.Name(), final) }} {
 		if err := step(); err != nil {
@@ -102,6 +102,9 @@ func syncDir(dir string) {
 	}
 }
 
+// mediaWriteWindow is how long one download may take (a var so a test can shorten it); an APK on a slow link outlasts the 30 s WriteTimeout.
+var mediaWriteWindow = 10 * time.Minute
+
 var apkRE = regexp.MustCompile(`^app/shopfront-[0-9]+\.apk$`)
 
 // getMedia serves uploaded photos and published APKs straight from MEDIA_DIR. Only two name shapes are
@@ -121,6 +124,9 @@ func (a *app) getMedia(w http.ResponseWriter, r *http.Request) {
 			if f, err := root.Open(name); err == nil {
 				defer f.Close()
 				if fi, err := f.Stat(); err == nil && fi.Mode().IsRegular() {
+					if err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(mediaWriteWindow)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+						slog.Error("extend write deadline", "err", err)
+					}
 					w.Header().Set("Content-Type", ctype)
 					w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 					http.ServeContent(w, r, name, fi.ModTime(), f)

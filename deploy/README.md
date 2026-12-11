@@ -28,7 +28,7 @@ sudo install -d -o shopfront -g shopfront -m 0755 /var/lib/shopfront /var/lib/sh
 sudo install -d -o shopfront -g shopfront -m 0750 /var/lib/shopfront/backups
 sudo install -d -o root -g shopfront -m 0750 /etc/shopfront
 sudo install -o root -g shopfront -m 0640 /tmp/env.example /etc/shopfront/env
-sudoedit /etc/shopfront/env     # set GOOGLE_CLIENT_IDS (and RCLONE_REMOTE later)
+sudoedit /etc/shopfront/env     # set ADMIN_EMAIL and GOOGLE_CLIENT_IDS (and RCLONE_REMOTE later)
 ```
 
 ### 3. Binary, then SELinux labels
@@ -84,6 +84,7 @@ GitHub repo secrets used by `.github/workflows/deploy-server.yml` (set the value
 - `SSH_KNOWN_HOSTS`: the pinned host key line(s)
 
 A deploy (push to `main` touching `server/**`): test, build arm64, upload `shopfront.new` and `backup.sh.new`, check them, then in one ssh script keep `.prev`, swap, restart, poll `http://127.0.0.1:8090/healthz` for 30 s and restore `.prev` (binary and backup.sh) on any failure; finally one public `/healthz` check (its failure fails the job without rollback).
+A change to `deploy/backup.sh` alone ships with the next `server/**` push or a manual workflow dispatch.
 CI never applies unit, Caddy or env changes: those are done by hand as above.
 
 ## Publishing an APK (as the shopfront user, reading the env file)

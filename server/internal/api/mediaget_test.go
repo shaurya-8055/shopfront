@@ -1,12 +1,16 @@
 package api
 
 import (
+	"github.com/shaurya-8055/shopfront/server/internal/config"
+	"github.com/shaurya-8055/shopfront/server/internal/store"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 const immutableCC = "public, max-age=31536000, immutable"
@@ -81,5 +85,50 @@ func TestGetMedia(t *testing.T) {
 				t.Fatalf("%d %q cc=%q", r.StatusCode, b, r.Header.Get("Cache-Control"))
 			}
 		})
+	}
+}
+
+func TestGetMedia_DirectoryWithServedName(t *testing.T) {
+	now := testNow
+	srv, _, _, dir := newTestServerMedia(t, &now)
+	sha := strings.Repeat("12", 32)
+	os.Mkdir(filepath.Join(dir, sha+".webp"), 0o755)
+	if r, _ := mediaReq(t, "GET", srv.URL+"/media/"+sha+".webp", nil); r.StatusCode != 404 {
+		t.Fatalf("dir = %d, want 404", r.StatusCode)
+	}
+}
+
+// A big APK on a slow link outlasts the server's WriteTimeout; getMedia must extend the write deadline.
+func TestGetMedia_SlowAPKDownloadSurvivesWriteTimeout(t *testing.T) {
+	old := mediaWriteWindow
+	mediaWriteWindow = 20 * time.Second
+	t.Cleanup(func() { mediaWriteWindow = old })
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "app"), 0o755)
+	const size = 32 << 20
+	os.WriteFile(filepath.Join(dir, "app", "shopfront-9.apk"), make([]byte, size), 0o644)
+	h := New(Deps{Store: store.OpenTest(t), Verifier: &fakeVerifier{}, Now: func() time.Time { return testNow },
+		Config: config.Config{AdminEmail: testAdminEmail, MediaDir: dir, ShopTZ: istZone(t)}})
+	srv := httptest.NewUnstartedServer(h)
+	srv.Config.WriteTimeout = 300 * time.Millisecond
+	srv.Start()
+	t.Cleanup(srv.Close)
+
+	resp, err := http.Get(srv.URL + "/media/app/shopfront-9.apk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	buf, got := make([]byte, 1<<20), 0
+	for {
+		time.Sleep(60 * time.Millisecond)
+		n, err := resp.Body.Read(buf)
+		got += n
+		if err != nil {
+			break
+		}
+	}
+	if got != size {
+		t.Fatalf("received %d of %d bytes", got, size)
 	}
 }

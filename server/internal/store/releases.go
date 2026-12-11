@@ -92,7 +92,7 @@ func (s *Store) PublishAPK(ctx context.Context, mediaDir, srcPath string, r Rele
 		VALUES (?, ?, ?, ?, ?, ?, ?)`, r.VersionCode, r.VersionName, r.FileName, r.SHA256, r.Notes, r.MinSupported, r.CreatedAt); err != nil {
 		return r, err
 	}
-	// 0644: the web server that serves these files runs as another user. One after another, rename last.
+	// 0644: the Go server serves these files; 0644 keeps them readable by operators and backups. One after another, rename last.
 	for _, step := range []func() error{f.Sync, f.Close, func() error { return os.Chmod(f.Name(), 0o644) }, func() error { return os.Rename(f.Name(), final) }} {
 		if err := step(); err != nil {
 			return r, err
