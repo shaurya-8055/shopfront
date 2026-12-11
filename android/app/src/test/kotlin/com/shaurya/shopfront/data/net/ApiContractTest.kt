@@ -1,0 +1,144 @@
+package com.shaurya.shopfront.data.net
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.shaurya.shopfront.data.CredentialStore
+import com.shaurya.shopfront.data.Cipherer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.runBlocking
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import okhttp3.MediaType.Companion.toMediaType as mt
+
+/** Fixtures are copied from docs/server-api.md (decision S4). */
+class ApiContractTest {
+    @get:Rule val tmp = TemporaryFolder()
+    private lateinit var server: MockWebServer
+    private lateinit var api: Api
+    private lateinit var creds: CredentialStore
+
+    private class FakeCipherer : Cipherer {
+        override fun encrypt(plain: ByteArray) = plain.reversedArray()
+        override fun decrypt(data: ByteArray) = data.reversedArray()
+    }
+
+    @Before fun setUp() {
+        server = MockWebServer().also { it.start() }
+        creds = CredentialStore(
+            PreferenceDataStoreFactory.create { tmp.newFile("c.preferences_pb") },
+            FakeCipherer(),
+            CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        )
+        val client = OkHttpClient.Builder().addInterceptor(AuthInterceptor(creds)).build()
+        api = Retrofit.Builder()
+            .baseUrl(server.url("/api/v1/"))
+            .client(client)
+            .addConverterFactory(ApiJson.asConverterFactory("application/json".mt()))
+            .build().create(Api::class.java)
+    }
+
+    @After fun tearDown() { server.shutdown() }
+
+    private fun reply(code: Int, body: String = "") =
+        server.enqueue(MockResponse().setResponseCode(code).setHeader("Content-Type", "application/json").setBody(body))
+
+    private val user = UserDto("u1", "a@b.c", "Papa", "OWNER", "ACTIVE")
+
+    @Test fun changesPageWithAllKindsAndTombstoneAndUnknownKind() = runBlocking {
+        reply(200, """{"changes":[
+          {"kind":"category","seq":1,"data":{"id":"c1","name_en":"Pens","name_hi":null,"sort_order":0,"display_style":"TILES","is_hidden":false,"seq":1,"deleted":false,"updated_at":"2026-12-10T10:00:00.000000000Z","updated_by":"u1","updated_by_name":"Papa"}},
+          {"kind":"product","seq":2,"data":{"id":"p1","category_id":"c1","name_en":"Gel pen","name_hi":"जेल पेन","search_aliases":null,"price_paise":1000,"unit":"PIECE","pack_size":null,"mrp_paise":null,"barcode":null,"stock_qty":null,"is_featured":false,"is_hidden":false,"seq":2,"deleted":false,"updated_at":"2026-12-10T10:00:00.000000000Z","updated_by":"u1","updated_by_name":"Papa"}},
+          {"kind":"photo","seq":3,"data":{"id":"ph1","product_id":"p1","position":0,"sha_thumb":"a","sha_medium":"b","sha_full":"c","width":800,"height":800,"created_at":"2026-12-10T10:00:00.000000000Z","seq":3,"deleted":false,"updated_at":"2026-12-10T10:00:00.000000000Z","updated_by":"u1"}},
+          {"kind":"product","seq":4,"data":{"id":"p2","category_id":"c1","name_en":"Old","name_hi":null,"search_aliases":null,"price_paise":500,"unit":"KG","pack_size":null,"mrp_paise":null,"barcode":null,"stock_qty":null,"is_featured":false,"is_hidden":true,"seq":4,"deleted":true,"updated_at":"2026-12-10T10:00:00.000000000Z","updated_by":null,"updated_by_name":null}},
+          {"kind":"coupon","seq":5,"data":{"whatever":1}}],
+          "next":5,"has_more":false}""")
+        val page = (call { api.changes(0, 500) } as ApiResult.Ok).value
+        assertEquals(5, page.next); assertEquals(false, page.hasMore)
+        assertEquals(5, page.changes.size)
+        val cat = page.changes[0].category()!!
+        assertEquals("Pens", cat.nameEn); assertEquals(null, cat.nameHi)
+        val prod = page.changes[1].product()!!
+        assertEquals("जेल पेन", prod.nameHi); assertEquals(1000L, prod.pricePaise)
+        assertEquals(800, page.changes[2].photo()!!.width)
+        assertTrue(page.changes[3].product()!!.deleted)
+        assertEquals("coupon", page.changes[4].kind)
+        assertEquals(null, page.changes[4].product()) // unknown kind: skipped, not a crash
+        assertEquals("/api/v1/changes?since=0&limit=500", server.takeRequest().path)
+    }
+
+    @Test fun writeSendsIdempotencyKeyAndBearer() = runBlocking {
+        creds.saveSession("s_tok", user)
+        reply(200, """{"id":"p1","category_id":"c1","name_en":"x","name_hi":null,"search_aliases":null,"price_paise":1100,"unit":"PIECE","pack_size":null,"mrp_paise":null,"barcode":null,"stock_qty":null,"is_featured":false,"is_hidden":false,"seq":9,"deleted":false,"updated_at":"2026-12-10T10:00:00.000000000Z","updated_by":"u1","updated_by_name":"Papa"}""")
+        val r = call { api.setPrice("p1", "key-123", SetPriceBody(1100, 1000)) }
+        assertEquals(1100L, (r as ApiResult.Ok).value.pricePaise)
+        val req = server.takeRequest()
+        assertEquals("PUT", req.method); assertEquals("/api/v1/products/p1/price", req.path)
+        assertEquals("key-123", req.getHeader("Idempotency-Key"))
+        assertEquals("Bearer s_tok", req.getHeader("Authorization"))
+        assertEquals("""{"price_paise":1100,"base_price_paise":1000}""", req.body.readUtf8())
+    }
+
+    @Test fun deviceTokenUsedWhenNoSession() = runBlocking {
+        creds.saveDevice("dev1", "d_tok", "pbkdf2-sha256\$100000\$c2\$aGFzaA")
+        reply(200, """{"changes":[],"next":0,"has_more":false}""")
+        call { api.changes(0, 10) }
+        assertEquals("Bearer d_tok", server.takeRequest().getHeader("Authorization"))
+    }
+
+    @Test fun patchCanSendNullToClearAField() = runBlocking {
+        reply(200, """{"id":"p1","category_id":"c1","name_en":"x","name_hi":null,"search_aliases":null,"price_paise":1,"unit":"PIECE","pack_size":null,"mrp_paise":null,"barcode":null,"stock_qty":null,"is_featured":false,"is_hidden":false,"seq":9,"deleted":false,"updated_at":"2026-12-10T10:00:00.000000000Z","updated_by":null,"updated_by_name":null}""")
+        call { api.patchProduct("p1", "k", patchOf("name_hi" to null, "name_en" to "Gel")) }
+        assertEquals("""{"name_hi":null,"name_en":"Gel"}""", server.takeRequest().body.readUtf8())
+    }
+
+    @Test fun topLevelArrayDevices() = runBlocking {
+        reply(200, """[{"id":"d1","kind":"DISPLAY","name":"Counter","paired_by":"u1","created_at":"2026-12-10T10:00:00.000000000Z","last_seen_at":null,"revoked_at":null}]""")
+        val d = (call { api.devices() } as ApiResult.Ok).value
+        assertEquals("Counter", d.single().name); assertEquals(null, d.single().lastSeenAt)
+    }
+
+    @Test fun priceConflictBecomesHttpWithExtras() = runBlocking {
+        reply(409, """{"error":{"code":"price_conflict","message":"m","current_price_paise":5500,"changed_by":"Papa","changed_at":"2026-12-10T10:00:00Z"}}""")
+        val r = call { api.setPrice("p1", "k", SetPriceBody(1, 2)) } as ApiResult.Http
+        assertEquals(409, r.status); assertEquals("price_conflict", r.error!!.code)
+    }
+
+    @Test fun nonJsonErrorBodyIsHttpWithNullError() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(502).setBody("<html>bad gateway</html>"))
+        val r = call { api.me() } as ApiResult.Http
+        assertEquals(502, r.status); assertEquals(null, r.error)
+    }
+
+    @Test fun serverDownIsNetwork() = runBlocking {
+        server.shutdown()
+        assertTrue(call { api.me() } is ApiResult.Network)
+    }
+
+    @Test fun mediaUploadIsRawBytesPut() = runBlocking {
+        reply(201, """{"sha":"abc","size":4}""")
+        val body = byteArrayOf(1, 2, 3, 4).toRequestBody("image/webp".toMediaType())
+        val r = call { api.putMedia("abc", "k", body) } as ApiResult.Ok
+        assertEquals(4L, r.value.size)
+        val req = server.takeRequest()
+        assertEquals("PUT", req.method); assertEquals("/api/v1/media/abc", req.path)
+        assertEquals("image/webp", req.getHeader("Content-Type")); assertEquals("k", req.getHeader("Idempotency-Key"))
+    }
+
+    @Test fun deleteReturns204AsUnit() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(204))
+        assertTrue(call { api.deleteProduct("p1", "k") } is ApiResult.Ok)
+    }
+}
