@@ -44,6 +44,7 @@ abstract class MiscDao {
 
     // sync state
     @Query("SELECT * FROM sync_state WHERE id = 0") abstract suspend fun syncState(): SyncStateEntity?
+    @Query("SELECT * FROM sync_state WHERE id = 0") abstract fun syncStateFlow(): Flow<SyncStateEntity?>
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun setSyncState(row: SyncStateEntity)
 
     // never touches the cursor: that moves only inside the page transaction

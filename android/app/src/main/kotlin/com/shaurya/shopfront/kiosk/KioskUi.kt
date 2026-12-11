@@ -95,7 +95,12 @@ fun ShopHoursEffect(hours: ShopHours) {
  * Never locks while there is no PIN (unpaired) or after "Exit kiosk" (persisted).
  */
 @Composable
-fun KioskChrome(onResync: () -> Unit, onCheckUpdate: () -> Unit, vm: KioskViewModel = hiltViewModel()) {
+fun KioskChrome(
+    onResync: () -> Unit,
+    onCheckUpdate: () -> Unit,
+    onRepair: (() -> Unit)? = null,
+    vm: KioskViewModel = hiltViewModel(),
+) {
     val activity = LocalContext.current.activity()
     val hours by vm.hours.collectAsState()
     val paired by vm.paired.collectAsState()
@@ -122,6 +127,7 @@ fun KioskChrome(onResync: () -> Unit, onCheckUpdate: () -> Unit, vm: KioskViewMo
             onHours = vm::setHours,
             onResync = onResync,
             onCheckUpdate = onCheckUpdate,
+            onRepair = onRepair?.let { r -> { step = 0; r() } },
             isDeviceOwner = activity?.let(KioskController::isDeviceOwner) == true,
             onEnterKiosk = {
                 vm.setExited(false)
@@ -200,6 +206,7 @@ fun KioskSettingsScreen(
     onHours: (ShopHours) -> Unit,
     onResync: () -> Unit,
     onCheckUpdate: () -> Unit,
+    onRepair: (() -> Unit)? = null,
     isDeviceOwner: Boolean,
     onEnterKiosk: () -> Unit,
     onExitKiosk: () -> Unit,
@@ -239,6 +246,9 @@ fun KioskSettingsScreen(
                 Button(onClick = onCheckUpdate, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.kiosk_check_update)) }
             } else {
                 Text(stringResource(R.string.update_needs_device_owner))
+            }
+            if (onRepair != null) {
+                OutlinedButton(onClick = onRepair, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.kiosk_repair)) }
             }
             Button(onClick = onEnterKiosk, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.kiosk_enter)) }
             Button(onClick = onExitKiosk, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.kiosk_exit)) }

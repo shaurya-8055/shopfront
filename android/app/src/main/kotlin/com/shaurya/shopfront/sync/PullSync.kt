@@ -6,14 +6,19 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import android.content.Context
 import com.shaurya.shopfront.data.CredentialStore
+import com.shaurya.shopfront.display.PrefetchWorker
+import dagger.hilt.android.qualifiers.ApplicationContext
 import com.shaurya.shopfront.data.db.MiscDao
 import com.shaurya.shopfront.data.net.Api
 import com.shaurya.shopfront.data.net.ApiResult
 import com.shaurya.shopfront.data.net.call
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
@@ -33,6 +38,8 @@ class AuthBlock @Inject constructor(private val store: DataStore<Preferences>) {
     suspend fun isBlocked(): Boolean =
         store.data.catch { emit(emptyPreferences()) }.first()[KEY] == true
 
+    val blocked: Flow<Boolean> = store.data.catch { emit(emptyPreferences()) }.map { it[KEY] == true }
+
     suspend fun set(blocked: Boolean) { store.edit { it[KEY] = blocked } }
 
     private companion object { val KEY = booleanPreferencesKey("sync_auth_blocked") }
@@ -46,9 +53,14 @@ class PullSync(
     private val block: AuthBlock,
     private val hasToken: suspend () -> Boolean,
     private val now: () -> Long = System::currentTimeMillis,
+    /** Called after a clean pull that changed rows (display mode prefetches photos). */
+    private val onChanged: () -> Unit = {},
 ) {
-    @Inject constructor(api: Api, applier: ChangeApplier, misc: MiscDao, block: AuthBlock, creds: CredentialStore) :
-        this(api, applier, misc, block, { creds.ready(); creds.currentToken() != null })
+    @Inject constructor(
+        api: Api, applier: ChangeApplier, misc: MiscDao, block: AuthBlock, creds: CredentialStore,
+        @ApplicationContext context: Context,
+    ) : this(api, applier, misc, block, { creds.ready(); creds.currentToken() != null }, System::currentTimeMillis,
+        { PrefetchWorker.enqueue(context) })
 
     private val lock = Mutex() // the 2-min loop, pullNow and the worker never run two pulls at once
 
@@ -83,6 +95,7 @@ class PullSync(
             if (page.next <= since) return PullOutcome.Failed // would loop forever
         }
         misc.setLastSuccess(now())
+        if (changed > 0) onChanged()
         return PullOutcome.Ok(changed)
     }
 
