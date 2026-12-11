@@ -316,7 +316,7 @@ class OutboxProcessorTest {
             mapOf(320 to "t$n", 800 to "m$n", 1600 to "f$n"), 1600, 1600, false, 0,
         )
         var n = 0
-        val ops = photoOps("P", 1, listOf(shot(1), shot(2))) { "ph${++n}" }
+        val ops = photoOps("P", listOf(1, 2), listOf(shot(1), shot(2))) { "ph${++n}" }
         assertEquals(listOf("UploadMedia", "UploadMedia", "UploadMedia", "AddPhoto", "UploadMedia", "UploadMedia", "UploadMedia", "AddPhoto"), ops.map { it.typeName() })
         val add2 = ops.last() as AddPhoto
         assertEquals(listOf(2, "t2", "m2", "f2"), listOf(add2.position, add2.shaThumb, add2.shaMedium, add2.shaFull))

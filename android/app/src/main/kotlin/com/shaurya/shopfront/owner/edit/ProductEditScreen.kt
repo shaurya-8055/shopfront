@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +26,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,6 +65,7 @@ fun ProductEditScreen(vm: ProductEditViewModel, productId: String?, onClose: () 
     LaunchedEffect(vm.openProduct) { vm.openProduct?.let(onOpenProduct) }
     var capturing by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<String?>(null) }
     BackHandler(enabled = capturing || scanning) { capturing = false; scanning = false }
     if (capturing) {
         CaptureScreen(onDone = { vm.onShots(it); capturing = false }, onCancel = { capturing = false })
@@ -117,7 +120,20 @@ fun ProductEditScreen(vm: ProductEditViewModel, productId: String?, onClose: () 
             val have = if (vm.isNew) vm.pendingShots else vm.photos.size
             Text(stringResource(R.string.owner_photos_count, have), style = MaterialTheme.typography.labelLarge)
             if (vm.photos.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(vm.photos, key = { it.id }) { AsyncImage(photoModel(context, it.shaThumb), null, Modifier.size(72.dp)) }
+                items(vm.photos, key = { it.id }) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        AsyncImage(photoModel(context, it.shaThumb), null, Modifier.size(72.dp))
+                        TextButton(onClick = { removing = it.id }) { Text(stringResource(R.string.owner_photo_remove)) }
+                    }
+                }
+            }
+            removing?.let { id ->
+                AlertDialog(
+                    onDismissRequest = { removing = null },
+                    title = { Text(stringResource(R.string.owner_photo_remove_q)) },
+                    confirmButton = { Button(onClick = { vm.removePhoto(id); removing = null }) { Text(stringResource(R.string.owner_photo_remove)) } },
+                    dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.owner_cancel)) } },
+                )
             }
             vm.error?.let { Text(stringResource(R.string.owner_photo_error), color = MaterialTheme.colorScheme.error) }
             OutlinedButton(onClick = { capturing = true }, enabled = vm.photoRoom > 0, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {

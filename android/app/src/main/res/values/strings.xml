@@ -96,6 +96,8 @@
     <string name="owner_hide">Hidden from the shop display</string>
     <string name="owner_photos_count">%1$d of 4 photos</string>
     <string name="owner_add_photos">Add photos</string>
+    <string name="owner_photo_remove">Remove</string>
+    <string name="owner_photo_remove_q">Remove this photo?</string>
     <string name="owner_save">Save</string>
     <string name="owner_cancel">Cancel</string>
     <string name="owner_back">Back</string>

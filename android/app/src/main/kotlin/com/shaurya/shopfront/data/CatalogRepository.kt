@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.withTransaction
 import com.shaurya.shopfront.camera.WebpEncoder
 import com.shaurya.shopfront.core.Uuid7
+import com.shaurya.shopfront.core.photosDir
 import com.shaurya.shopfront.core.model.ProcessedShot
 import com.shaurya.shopfront.data.db.AppDatabase
 import com.shaurya.shopfront.data.db.CategoryEntity
@@ -19,6 +20,7 @@ import com.shaurya.shopfront.data.net.call
 import com.shaurya.shopfront.sync.AddPhoto
 import com.shaurya.shopfront.sync.CreateCategory
 import com.shaurya.shopfront.sync.CreateProduct
+import com.shaurya.shopfront.sync.DeletePhoto
 import com.shaurya.shopfront.sync.DeleteProduct
 import com.shaurya.shopfront.sync.OutboxOp
 import com.shaurya.shopfront.sync.OutboxWorker
@@ -56,11 +58,13 @@ class CatalogRepository(
     private val kick: () -> Unit,
     /** The signed-in user's display name: stamped as `updatedByName` on local edits (C9). */
     private val actorName: suspend () -> String? = { null },
+    /** Where the local webp files live (named `<sha>.webp`); null when there are none to sweep. */
+    private val photosDir: File? = null,
 ) {
     @Inject constructor(
         @ApplicationContext context: Context, db: AppDatabase, api: Api, store: RoomOutboxStore, creds: CredentialStore,
     ) : this(db, api, store, { creds.ready(); creds.state.value?.me?.id }, { OutboxWorker.enqueue(context) },
-        { creds.ready(); creds.state.value?.me?.displayName })
+        { creds.ready(); creds.state.value?.me?.displayName }, photosDir(context))
 
     private val catalog = db.catalogDao()
     private val outbox = db.outboxDao()
@@ -133,14 +137,33 @@ class CatalogRepository(
 
     /** Per shot: 3 UploadMedia (thumb, medium, full) then 1 AddPhoto, so the queue order is the upload order. */
     suspend fun addPhotos(productId: String, shots: List<ProcessedShot>) = write {
-        val first = (catalog.maxPhotoPosition(productId) ?: -1) + 1 // max + 1: a gap left by a delete must not collide
-        val ops = photoOps(productId, first, shots) { Uuid7.next() }
+        val free = (0 until 4) - catalog.livePhotoPositions(productId).toSet() // a slot freed by a delete is reused
+        val ops = photoOps(productId, free, shots) { Uuid7.next() }
         ops.forEach { queue(it) }
         val t = stamp()
         ops.filterIsInstance<AddPhoto>().forEach { add ->
             catalog.upsertPhotos(listOf(PhotoEntity(add.photoId, productId, add.position, add.shaThumb, add.shaMedium,
                 add.shaFull, add.width, add.height, t, 0, false, t, null)))
         }
+    }
+
+    /**
+     * Removes a photo at once, offline too. An unsent photo (its AddPhoto still queued or parked) is cancelled
+     * with its uploads and files; a sent one is tombstoned locally and DeletePhoto is queued.
+     */
+    suspend fun deletePhoto(photoId: String) {
+        val ph = catalog.photoById(photoId) ?: return
+        val unsent = (outbox.pending().map { it.payload } + outbox.attentionList().map { it.payload })
+            .any { (decodeOp(it) as? AddPhoto)?.photoId == photoId }
+        if (unsent) {
+            dropPhoto(AddPhoto(photoId, ph.productId, ph.position, ph.shaThumb, ph.shaMedium, ph.shaFull, ph.width, ph.height))
+            return
+        }
+        write {
+            catalog.upsertPhotos(listOf(ph.copy(deleted = true, updatedAt = stamp())))
+            queue(DeletePhoto(photoId, ph.productId))
+        }
+        photosDir?.let { dir -> sweep(listOf(ph.shaThumb, ph.shaMedium, ph.shaFull).map { File(dir, "$it.webp").path }) }
     }
 
     /** "Keep theirs" drops my edit and refetches; "set mine" re-queues SetPrice from the server's current price (C2). */
@@ -310,12 +333,12 @@ internal fun ProductEntity.patched(patch: JsonObject, by: String? = null): Produ
 }
 
 /** The queue entries for a batch of shots: per shot 3 UploadMedia (320, 800, 1600) then its AddPhoto. */
-internal fun photoOps(productId: String, firstPosition: Int, shots: List<ProcessedShot>, newId: () -> String): List<OutboxOp> {
+internal fun photoOps(productId: String, positions: List<Int>, shots: List<ProcessedShot>, newId: () -> String): List<OutboxOp> {
     val (thumb, medium, full) = WebpEncoder.SIZES
-    var position = firstPosition
+    require(shots.size <= positions.size) { "a product holds at most 4 photos" }
+    val free = positions.iterator()
     return shots.flatMap { s ->
-        require(position <= 3) { "a product holds at most 4 photos" }
         WebpEncoder.SIZES.map<Int, OutboxOp> { UploadMedia(s.shas.getValue(it), s.files.getValue(it).absolutePath, productId) } +
-            AddPhoto(newId(), productId, position++, s.shas.getValue(thumb), s.shas.getValue(medium), s.shas.getValue(full), s.width, s.height)
+            AddPhoto(newId(), productId, free.next(), s.shas.getValue(thumb), s.shas.getValue(medium), s.shas.getValue(full), s.width, s.height)
     }
 }
