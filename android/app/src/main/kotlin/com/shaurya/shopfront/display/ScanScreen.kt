@@ -52,10 +52,14 @@ fun ScanScreen(lookup: suspend (String) -> String?, onFound: (String) -> Unit, o
             if (granted) BarcodeScanView(
                 onCode = { code ->
                     if (busy.compareAndSet(false, true)) scope.launch {
+                        var matched = false
                         try {
                             val id = lookup(code)
-                            if (id != null) found(id) else { unknown = true; delay(UNKNOWN_MS) }
-                        } finally { unknown = false; busy.set(false) } // a failed or cancelled lookup must not freeze scanning
+                            if (id != null) { matched = true; found(id) } else { unknown = true; delay(UNKNOWN_MS) }
+                        } finally {
+                            unknown = false
+                            if (!matched) busy.set(false) // a failed or unknown lookup must not freeze scanning; after a match stay busy so frames can't count a second tap
+                        }
                     }
                 },
                 front = true,
