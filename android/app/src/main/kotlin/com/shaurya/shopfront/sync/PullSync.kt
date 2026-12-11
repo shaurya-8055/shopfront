@@ -1,5 +1,6 @@
 package com.shaurya.shopfront.sync
 
+import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -7,10 +8,10 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import com.shaurya.shopfront.data.CredentialStore
 import com.shaurya.shopfront.data.db.MiscDao
-import com.shaurya.shopfront.data.db.SyncStateEntity
 import com.shaurya.shopfront.data.net.Api
 import com.shaurya.shopfront.data.net.ApiResult
 import com.shaurya.shopfront.data.net.call
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -37,6 +38,7 @@ class AuthBlock @Inject constructor(private val store: DataStore<Preferences>) {
     private companion object { val KEY = booleanPreferencesKey("sync_auth_blocked") }
 }
 
+@Singleton // one instance: its mutex serializes the worker, pullNow and the foreground loop
 class PullSync(
     private val api: Api,
     private val applier: ChangeApplier,
@@ -54,6 +56,17 @@ class PullSync(
 
     /** Pulls every page. [onPage] gets the rows applied by each page (C13). `lastSuccessAt` is set only on a clean finish. */
     suspend fun pullAll(onPage: (Int) -> Unit = {}): PullOutcome = lock.withLock {
+        try {
+            pull(onPage)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) { // Room / DataStore failure: report it, never crash the caller's loop
+            Log.w("PullSync", "pull failed", e)
+            PullOutcome.Failed
+        }
+    }
+
+    private suspend fun pull(onPage: (Int) -> Unit): PullOutcome {
         if (!canPull()) return PullOutcome.Unauthorized
         var changed = applier.applyDeferred() // rows parked while ops were pending; the outbox may have drained since
         while (true) {
@@ -69,9 +82,8 @@ class PullSync(
             if (!page.hasMore) break
             if (page.next <= since) return PullOutcome.Failed // would loop forever
         }
-        val s = misc.syncState()
-        misc.setSyncState(SyncStateEntity(0, s?.cursor ?: 0L, now()))
-        PullOutcome.Ok(changed)
+        misc.setLastSuccess(now())
+        return PullOutcome.Ok(changed)
     }
 
     private suspend fun unauthorized(): PullOutcome { block.set(true); return PullOutcome.Unauthorized }

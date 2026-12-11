@@ -46,6 +46,10 @@ abstract class MiscDao {
     @Query("SELECT * FROM sync_state WHERE id = 0") abstract suspend fun syncState(): SyncStateEntity?
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun setSyncState(row: SyncStateEntity)
 
+    // never touches the cursor: that moves only inside the page transaction
+    @Query("UPDATE sync_state SET last_success_at = :at WHERE id = 0")
+    abstract suspend fun setLastSuccess(at: Long)
+
     // tap counts
     @Query("INSERT OR IGNORE INTO tap_count (product_id, day, count) VALUES (:productId, :day, 0)")
     protected abstract suspend fun insertTapZero(productId: String, day: String)

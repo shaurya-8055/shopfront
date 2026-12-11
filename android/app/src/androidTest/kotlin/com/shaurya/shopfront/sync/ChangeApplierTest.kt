@@ -30,24 +30,31 @@ import org.junit.Before
 import org.junit.Test
 import retrofit2.Response
 import java.io.File
+import java.io.IOException
 import java.lang.reflect.Proxy
 import java.util.UUID
 
-/** Serves `/changes` from [pages] keyed by `since`: a [ChangesPage] or an HTTP status. Other Api methods throw. */
-private class FakeFeed {
+/** Pages are a [ChangesPage], an [Http] error, or an IOException to throw. Every other Api method throws. */
+private class Http(val status: Int, val code: String = "x")
+
+private class FakeFeed : Api by unusedApi() {
     val pages = mutableMapOf<Long, Any>()
     var calls = 0
 
-    val api: Api = Proxy.newProxyInstance(Api::class.java.classLoader, arrayOf(Api::class.java)) { _, m, args ->
-        check(m.name == "changes") { "unexpected ${m.name}" }
+    override suspend fun changes(since: Long, limit: Int): Response<ChangesPage> {
         calls++
-        when (val r = pages.getValue(args[0] as Long)) {
+        return when (val r = pages.getValue(since)) {
             is ChangesPage -> Response.success(r)
-            is Int -> Response.error<ChangesPage>(r, """{"error":{"code":"x","message":"m"}}""".toResponseBody())
+            is Http -> Response.error(r.status, """{"error":{"code":"${r.code}","message":"m"}}""".toResponseBody())
+            is IOException -> throw r
             else -> error("bad fixture")
         }
-    } as Api
+    }
 }
+
+private fun unusedApi(): Api = Proxy.newProxyInstance(Api::class.java.classLoader, arrayOf(Api::class.java)) { _, m, _ ->
+    throw UnsupportedOperationException(m.name)
+} as Api
 
 class ChangeApplierTest {
     private lateinit var db: AppDatabase
@@ -65,7 +72,7 @@ class ChangeApplierTest {
         block = AuthBlock(PreferenceDataStoreFactory.create(scope = scope) {
             File(ctx.cacheDir, "t-${UUID.randomUUID()}.preferences_pb")
         })
-        sync = PullSync(feed.api, ChangeApplier(db), db.miscDao(), block, { true }, { clock })
+        sync = PullSync(feed, ChangeApplier(db), db.miscDao(), block, { true }, { clock })
     }
 
     @After fun tearDown() { db.close(); scope.cancel() }
@@ -148,7 +155,7 @@ class ChangeApplierTest {
 
     @Test fun failureOnPage2KeepsPage1AndItsCursor() = runBlocking {
         feed.pages[0] = page(row(prod("p1", 1)), next = 1, more = true)
-        feed.pages[1] = 500
+        feed.pages[1] = Http(500)
         assertEquals(PullOutcome.Failed, sync.pullAll())
         assertNotNull(name("p1"))
         assertEquals(1L, cursor)
@@ -157,7 +164,7 @@ class ChangeApplierTest {
 
     @Test fun unauthorizedOnPage2StopsAndBlocks() = runBlocking {
         feed.pages[0] = page(row(prod("p1", 1)), next = 1, more = true)
-        feed.pages[1] = 401
+        feed.pages[1] = Http(401)
         assertEquals(PullOutcome.Unauthorized, sync.pullAll())
         assertNotNull(name("p1"))
         assertEquals(1L, cursor)
@@ -170,11 +177,48 @@ class ChangeApplierTest {
         assertEquals(PullOutcome.Ok(1), sync.pullAll())
     }
 
-    @Test fun forbiddenPendingApprovalIsUnauthorizedButOtherErrorsFail() = runBlocking {
-        feed.pages[0] = 403 // body code is "x": not an auth 403
+    @Test fun pendingApproval403IsUnauthorizedAndBlocks() = runBlocking {
+        feed.pages[0] = Http(403, "pending_approval")
+        assertEquals(PullOutcome.Unauthorized, sync.pullAll())
+        assertTrue(block.isBlocked())
+    }
+
+    @Test fun otherErrorsAreFailedAndDoNotBlock() = runBlocking {
+        feed.pages[0] = Http(403, "x") // not an auth 403
         assertEquals(PullOutcome.Failed, sync.pullAll())
-        feed.pages[0] = 429
+        feed.pages[0] = Http(429)
         assertEquals(PullOutcome.Failed, sync.pullAll())
+        feed.pages[0] = Http(503)
+        assertEquals(PullOutcome.Failed, sync.pullAll())
+        assertTrue(!block.isBlocked())
+    }
+
+    @Test fun networkErrorIsFailed() = runBlocking {
+        feed.pages[0] = IOException("offline")
+        assertEquals(PullOutcome.Failed, sync.pullAll())
+    }
+
+    @Test fun applyingTheSamePageTwiceIsHarmless() = runBlocking {
+        val applier = ChangeApplier(db)
+        val p = page(row(cat("c1", 1)), row(prod("p1", 2)), row(photo("ph1", 3)), next = 3)
+        assertEquals(3, applier.apply(p))
+        assertEquals(0, applier.apply(p))   // replay: no change counted
+        assertEquals(3L, cursor)
+        assertEquals("P p1", name("p1"))
+        assertEquals(1, db.catalogDao().allPhotoShas().size)
+    }
+
+    @Test fun deferredTombstoneRemovesProductAfterDrain() = runBlocking {
+        feed.pages[0] = page(row(prod("p1", 1)), next = 1)
+        sync.pullAll()
+        pendingOp("p1")
+        feed.pages[1] = page(row(prod("p1", 4, deleted = true)), next = 4)
+        sync.pullAll()
+        assertNotNull(name("p1"))                             // still shown while the op is pending
+        db.outboxDao().delete("op-p1")
+        feed.pages[4] = page(next = 4)
+        sync.pullAll()
+        assertNull(name("p1"))
     }
 
     @Test fun unknownKindAndMalformedRowsAreSkipped() = runBlocking {
@@ -187,7 +231,7 @@ class ChangeApplierTest {
     }
 
     @Test fun noCredentialsMeansNoCall() = runBlocking {
-        val s = PullSync(feed.api, ChangeApplier(db), db.miscDao(), block, { false })
+        val s = PullSync(feed, ChangeApplier(db), db.miscDao(), block, { false })
         assertEquals(PullOutcome.Unauthorized, s.pullAll())
         assertEquals(0, feed.calls)
     }
