@@ -43,6 +43,12 @@ jobs:
             17
             21
       - uses: gradle/actions/setup-gradle@v4
+      # The API 34 emulator needs ~7.4 GB free for userdata; the runner had ~6.9 GB ("Not enough space to create
+      # userdata partition", and disk-size did not lower it). Drop preinstalled toolkits this job never uses.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /home/runner
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -54,9 +60,6 @@ jobs:
           api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
-          # API 34's default userdata partition (7.3 GB) is bigger than the runner's free disk (~6.9 GB):
-          # the emulator died with "Not enough space to create userdata partition". 4 GB is plenty for the tests.
-          disk-size: 4096M
           disable-animations: true
           working-directory: android
           script: ./gradlew :app:connectedDebugAndroidTest # benchmarks run only on the real tablet
