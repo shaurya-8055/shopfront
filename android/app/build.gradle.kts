@@ -112,6 +112,7 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.mlkit.subject.segmentation)
     implementation(libs.mlkit.barcode)
+    implementation(libs.zxing.core)
     implementation(libs.androidx.paging.compose)
 
     testImplementation(libs.junit)
