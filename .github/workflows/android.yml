@@ -23,8 +23,14 @@ jobs:
       - run: ./gradlew lint testDebugUnitTest assembleDebug assembleRelease
 
   android-instrumented:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # main, plus verify/* branches pushed only to run this before main (the laptop can't host an emulator).
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/verify/'))
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 34]   # minSdk (SQLite 3.22) and a current release
     defaults:
       run:
         working-directory: android
@@ -42,9 +48,30 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # google_apis images carry Play services, which ML Kit's cutout model needs.
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
+          target: google_apis
           arch: x86_64
+          disable-animations: true
           working-directory: android
           script: ./gradlew connectedDebugAndroidTest
+      - name: Test counts
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          t = f = e = s = 0
+          for p in glob.glob('app/build/outputs/androidTest-results/connected/**/*.xml', recursive=True):
+              for ts in ET.parse(p).getroot().iter('testsuite'):
+                  t += int(ts.get('tests', 0)); f += int(ts.get('failures', 0)); e += int(ts.get('errors', 0)); s += int(ts.get('skipped', 0))
+          print(f"instrumented: {t} tests, {f} failures, {e} errors, {s} skipped")
+          if t == 0 or f or e:
+              raise SystemExit("instrumented tests missing or failing")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: androidTest-results-api${{ matrix.api }}
+          path: android/app/build/outputs/androidTest-results/connected/
