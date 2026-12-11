@@ -54,6 +54,10 @@ jobs:
           api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
+          # API 34 google_apis often missed the default 600 s boot on 2 cores: use the runner's 4 cores.
+          cores: 4
+          ram-size: 4096M
+          emulator-boot-timeout: 900
           disable-animations: true
           working-directory: android
           script: ./gradlew :app:connectedDebugAndroidTest # benchmarks run only on the real tablet
