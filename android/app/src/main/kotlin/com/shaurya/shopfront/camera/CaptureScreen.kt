@@ -14,6 +14,7 @@ import java.util.concurrent.Executors
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.util.Size
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -85,17 +86,35 @@ class CaptureViewModel @Inject constructor(private val pipeline: PhotoPipeline) 
     var captureError by mutableStateOf(false)
     val model = pipeline.model
 
+    /** Bumped when a session ends, so a shot still processing from the old session is not put into the next one. */
+    private var generation = 0
+
     init { pipeline.prepareModel() }
+
+    /** Done: hands the shots over (their files now belong to the product) and starts the next session empty. */
+    fun take(): List<ProcessedShot> = result().also { shots.clear(); touchUp = null; captureError = false; generation++ }
+
+    /** Cancel or back: deletes the unsaved shots' files and starts the next session empty. */
+    fun discardAll() {
+        shots.indices.forEach(::drop)
+        shots.clear(); touchUp = null; captureError = false; generation++
+    }
+
+    /** Writes a finished shot only if its session is still open; otherwise deletes its files. */
+    private suspend fun land(started: Int, i: Int, ui: ShotUi) {
+        if (started == generation && i in shots.indices) shots[i] = ui else ui.shot?.let { pipeline.discard(it) }
+    }
 
     /** [slot] replaces that shot (retake); otherwise appends. */
     fun add(bitmap: Bitmap, slot: Int?) {
         val i = if (slot != null && slot in shots.indices) { drop(slot); shots[slot] = null; slot } else { shots.add(null); shots.lastIndex }
+        val started = generation
         viewModelScope.launch {
             val ui = try {
                 val s = pipeline.start(bitmap)
                 ShotUi(s, pipeline.render(s), s.mask)
             } catch (e: CancellationException) { throw e } catch (e: Exception) { ShotUi(null, null, error = true) }
-            if (i in shots.indices) shots[i] = ui
+            land(started, i, ui)
         }
     }
 
@@ -108,13 +127,14 @@ class CaptureViewModel @Inject constructor(private val pipeline: PhotoPipeline) 
         val session = cur.session ?: return
         touchUp = null
         shots[i] = null
+        val started = generation
         viewModelScope.launch {
             val ui = try {
                 val shot = pipeline.render(session, mask, touchedUp = true)
                 cur.shot?.let { if (it.shas != shot.shas) pipeline.discard(it) }
                 ShotUi(session, shot, mask)
             } catch (e: CancellationException) { throw e } catch (e: Exception) { cur }
-            if (i in shots.indices) shots[i] = ui
+            land(started, i, ui)
         }
     }
 
@@ -131,6 +151,9 @@ fun CaptureScreen(onDone: (List<ProcessedShot>) -> Unit, onCancel: () -> Unit, v
     var asked by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it; asked = true }
     LaunchedEffect(Unit) { if (!granted) launcher.launch(Manifest.permission.CAMERA) }
+    // The view model outlives this screen (it belongs to the owner graph), so every way out must end the session.
+    val cancel = { vm.discardAll(); onCancel() }
+    BackHandler { if (vm.touchUp != null) vm.touchUp = null else cancel() }
 
     val tu = vm.touchUp
     val tuUi = tu?.let { vm.shots.getOrNull(it) }
@@ -218,8 +241,8 @@ fun CaptureScreen(onDone: (List<ProcessedShot>) -> Unit, onCancel: () -> Unit, v
             modifier = Modifier.padding(horizontal = 8.dp),
         ) { Text(stringResource(R.string.photo_gallery)) }
         Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.photo_cancel)) }
-            Button(onClick = { onDone(vm.result()) }, enabled = vm.result().isNotEmpty() && vm.shots.none { it == null }, modifier = Modifier.weight(1f)) {
+            OutlinedButton(onClick = cancel, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.photo_cancel)) }
+            Button(onClick = { onDone(vm.take()) }, enabled = vm.result().isNotEmpty() && vm.shots.none { it == null }, modifier = Modifier.weight(1f)) {
                 Text(stringResource(R.string.photo_done))
             }
         }
