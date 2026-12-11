@@ -78,7 +78,8 @@ class RoomOutboxStoreTest {
     @Test fun reissueKeepsTheNewOpAheadOfTransitiveWaiters(): Unit = runBlocking {
         val cat = CreateCategory(CreateCategoryBody("C", "x", "TILES")).toEntry("cat", 0, "A")
         store.insert(cat)
-        store.insert(create("P").toEntry("prod", 0, "A"))
+        // The product must name category "C" (create() uses "c"), so it waits on the refused category.
+        store.insert(CreateProduct(CreateProductBody("P", "C", "x", 100, barcode = "1234")).toEntry("prod", 0, "A"))
         store.insert(PatchProduct("P", JsonObject(emptyMap())).toEntry("patch", 0, "A"))
         store.insert(PatchProduct("Q", JsonObject(emptyMap())).toEntry("other", 0, "A"))
         store.toAttention(store.pending().first(), attention(cat, "validation"))
