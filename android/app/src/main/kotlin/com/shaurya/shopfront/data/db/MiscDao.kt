@@ -65,6 +65,7 @@ abstract class MiscDao {
     @Query("SELECT * FROM tap_count") abstract suspend fun tapCounts(): List<TapCountEntity>
 
     // cutout metrics
-    @Insert abstract suspend fun insertCutout(row: CutoutMetricEntity)
+    @Insert abstract suspend fun insertCutout(row: CutoutMetricEntity): Long
+    @Query("UPDATE cutout_metric SET touched_up = 1 WHERE id = :id") abstract suspend fun markCutoutTouchedUp(id: Long)
     @Query("SELECT * FROM cutout_metric ORDER BY id") abstract suspend fun cutoutMetrics(): List<CutoutMetricEntity>
 }
