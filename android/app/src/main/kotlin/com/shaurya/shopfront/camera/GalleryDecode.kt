@@ -18,5 +18,7 @@ suspend fun decodeGalleryImage(context: Context, uri: Uri): Bitmap = withContext
     ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
         decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
         decoder.setTargetSampleSize(sampleSizeFor(info.size.width, info.size.height, PhotoPipeline.MAX_SIDE))
+    }.let { b -> // HDR/10-bit sources decode as F16 or 1010102; the cut-out pipeline expects ARGB_8888 like camera shots
+        if (b.config == Bitmap.Config.ARGB_8888) b else b.copy(Bitmap.Config.ARGB_8888, false).also { b.recycle() }
     }
 }
