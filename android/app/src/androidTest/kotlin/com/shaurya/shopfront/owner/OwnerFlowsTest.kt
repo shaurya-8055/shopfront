@@ -36,7 +36,6 @@ import com.shaurya.shopfront.sync.encode
 import com.shaurya.shopfront.sync.toEntry
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -75,7 +74,8 @@ class OwnerFlowsTest {
         }
     }
 
-    @After fun tearDown() = db.close()
+    // No db.close(): screen view models keep reading flows after the test ends, and closing races them
+    // ("connection pool has been closed"). The in-memory database goes with the test process.
 
     private fun product(price: Long = 5000) = ProductEntity(
         "P", "c1", "Blue pen", null, null, price, "PIECE", null, null, null, null, false, false, 1, false, "2026-01-01T00:00:00Z", "u1", "Mummy",

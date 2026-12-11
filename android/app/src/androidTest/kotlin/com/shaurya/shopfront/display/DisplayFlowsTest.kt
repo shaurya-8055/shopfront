@@ -44,7 +44,6 @@ import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Path.Companion.toOkioPath
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -72,7 +71,8 @@ class DisplayFlowsTest {
         db = Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).build()
     }
 
-    @After fun tearDown() = db.close()
+    // No db.close(): screen view models keep reading flows after the test ends, and closing races them
+    // ("connection pool has been closed"). The in-memory database goes with the test process.
 
     private fun product(id: String, name: String, cat: String = "c1", price: Long = 5000, mrp: Long? = null, featured: Boolean = false) =
         ProductEntity(id, cat, name, null, null, price, "PIECE", null, mrp, null, null, featured, false, 1, false, "2026-01-01T00:00:00Z", null, null)
