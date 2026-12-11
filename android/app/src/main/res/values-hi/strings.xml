@@ -6,4 +6,17 @@
     <string name="chooser_pair_tablet">इस टैबलेट को जोड़ें</string>
     <string name="owner_placeholder">मालिक का कैटलॉग</string>
     <string name="display_placeholder">दुकान का डिस्प्ले</string>
+    <string name="kiosk_pin_title">पिन दर्ज करें</string>
+    <string name="kiosk_pin_wrong">गलत पिन</string>
+    <string name="kiosk_pin_ok">ठीक है</string>
+    <string name="kiosk_cancel">रद्द करें</string>
+    <string name="kiosk_back">वापस</string>
+    <string name="kiosk_settings_title">कियोस्क सेटिंग</string>
+    <string name="kiosk_hours_label">दुकान का समय</string>
+    <string name="kiosk_opens">खुलता है %1$s</string>
+    <string name="kiosk_closes">बंद होता है %1$s</string>
+    <string name="kiosk_resync">अभी सिंक करें</string>
+    <string name="kiosk_check_update">अपडेट जाँचें</string>
+    <string name="kiosk_exit">कियोस्क से बाहर निकलें</string>
+    <string name="kiosk_remove_owner">डिवाइस ओनर हटाएँ</string>
 </resources>

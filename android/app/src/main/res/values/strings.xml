@@ -6,4 +6,17 @@
     <string name="chooser_pair_tablet">Pair this tablet</string>
     <string name="owner_placeholder">Owner catalogue</string>
     <string name="display_placeholder">Shop display</string>
+    <string name="kiosk_pin_title">Enter PIN</string>
+    <string name="kiosk_pin_wrong">Wrong PIN</string>
+    <string name="kiosk_pin_ok">OK</string>
+    <string name="kiosk_cancel">Cancel</string>
+    <string name="kiosk_back">Back</string>
+    <string name="kiosk_settings_title">Kiosk settings</string>
+    <string name="kiosk_hours_label">Shop hours</string>
+    <string name="kiosk_opens">Opens %1$s</string>
+    <string name="kiosk_closes">Closes %1$s</string>
+    <string name="kiosk_resync">Re-sync now</string>
+    <string name="kiosk_check_update">Check for update</string>
+    <string name="kiosk_exit">Exit kiosk</string>
+    <string name="kiosk_remove_owner">Remove device owner</string>
 </resources>
