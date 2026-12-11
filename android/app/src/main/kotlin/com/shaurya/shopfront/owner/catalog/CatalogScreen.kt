@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -73,6 +74,7 @@ fun CatalogScreen(
     onHistory: (String) -> Unit,
     onAttention: () -> Unit,
     onCategory: (String?) -> Unit,
+    onAdmin: (() -> Unit)? = null,
 ) {
     val items = vm.products.collectAsLazyPagingItems()
     val query by vm.query.collectAsStateWithLifecycle()
@@ -88,6 +90,7 @@ fun CatalogScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.owner_catalog_title)) },
                 actions = {
+                    if (onAdmin != null) TextButton(onClick = onAdmin) { Text(stringResource(R.string.admin_entry)) }
                     if (badge > 0) {
                         val desc = stringResource(R.string.owner_attention_badge_desc, badge)
                         Box(
