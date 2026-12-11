@@ -121,11 +121,12 @@ class DisplayFlowsTest {
     @Test fun homeShowsCategoriesAndProducts(): Unit = runBlocking {
         seed()
         show()
+        // Featured is the grid's first item: check it before scrolling the grid moves it off screen and disposes it.
+        rule.waitUntil(10_000) { rule.onAllNodesWithTag("featured").fetchSemanticsNodes().size == 1 } // Gold marker
         waitForItem("Stationery", "chips")
         waitForItem("Rates", "chips")
         waitForItem("Blue pen")
         waitForItem("Notebook")
-        rule.waitUntil(10_000) { rule.onAllNodesWithTag("featured").fetchSemanticsNodes().size == 1 } // Gold marker
     }
 
     @Test fun searchingPenFilters(): Unit = runBlocking {

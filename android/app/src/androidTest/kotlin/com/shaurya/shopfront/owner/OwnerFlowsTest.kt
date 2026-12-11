@@ -34,6 +34,7 @@ import com.shaurya.shopfront.sync.SetPrice
 import com.shaurya.shopfront.sync.decodeOp
 import com.shaurya.shopfront.sync.encode
 import com.shaurya.shopfront.sync.toEntry
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -97,6 +98,7 @@ class OwnerFlowsTest {
                 editVm = { key -> editVms.getOrPut(key, ::newEdit) },
                 categoryVm = { key -> categoryVms.getOrPut(key, ::newCategory) },
                 historyVm = { history },
+                credsState = MutableStateFlow(null), // no sign-in in these tests: not admin, and Hilt is not available here
             )
         }
     }
