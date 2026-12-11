@@ -42,6 +42,14 @@ class MaskEditorTest {
         assertFalse(e.undo())
     }
 
+    @Test fun undoingTheCapLeavesTheStateAfterTheFifthStroke() {
+        val e = MaskEditor(w, h, original())
+        var afterFifth = ByteArray(0)
+        repeat(25) { e.erase(it % 10, it / 10, 0); if (it == 4) afterFifth = e.bytes() }
+        repeat(20) { assertEquals(true, e.undo()) }
+        assertArrayEquals(afterFifth, e.bytes())
+    }
+
     @Test fun strokeGroupsManyDabsIntoOneUndo() {
         val orig = original()
         val e = MaskEditor(w, h, orig)

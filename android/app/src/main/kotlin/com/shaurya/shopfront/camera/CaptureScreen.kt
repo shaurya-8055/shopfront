@@ -1,7 +1,16 @@
 package com.shaurya.shopfront.camera
 
 import android.Manifest
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.core.app.ActivityCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.DisposableEffect
+import java.util.concurrent.Executors
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.util.Size
@@ -63,13 +72,18 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-class ShotUi(val session: PhotoPipeline.Session?, val shot: ProcessedShot?, val error: Boolean = false)
+/** [mask] is the latest mask (cutout or last touch-up), so the next touch-up starts from it. */
+class ShotUi(val session: PhotoPipeline.Session?, val shot: ProcessedShot?, val mask: ByteArray? = null, val error: Boolean = false)
 
 @HiltViewModel
 class CaptureViewModel @Inject constructor(private val pipeline: PhotoPipeline) : ViewModel() {
     /** null entries are shots being processed. */
     val shots: SnapshotStateList<ShotUi?> = mutableStateListOf()
     var touchUp by mutableStateOf<Int?>(null)
+    var captureError by mutableStateOf(false)
+    val model = pipeline.model
+
+    init { pipeline.prepareModel() }
 
     /** [slot] replaces that shot (retake); otherwise appends. */
     fun add(bitmap: Bitmap, slot: Int?) {
@@ -77,7 +91,7 @@ class CaptureViewModel @Inject constructor(private val pipeline: PhotoPipeline) 
         viewModelScope.launch {
             val ui = try {
                 val s = pipeline.start(bitmap)
-                ShotUi(s, pipeline.render(s))
+                ShotUi(s, pipeline.render(s), s.mask)
             } catch (e: CancellationException) { throw e } catch (e: Exception) { ShotUi(null, null, error = true) }
             if (i in shots.indices) shots[i] = ui
         }
@@ -96,7 +110,7 @@ class CaptureViewModel @Inject constructor(private val pipeline: PhotoPipeline) 
             val ui = try {
                 val shot = pipeline.render(session, mask, touchedUp = true)
                 cur.shot?.let { if (it.shas != shot.shas) pipeline.discard(it) }
-                ShotUi(session, shot)
+                ShotUi(session, shot, mask)
             } catch (e: CancellationException) { throw e } catch (e: Exception) { cur }
             if (i in shots.indices) shots[i] = ui
         }
@@ -117,9 +131,10 @@ fun CaptureScreen(onDone: (List<ProcessedShot>) -> Unit, onCancel: () -> Unit, v
     LaunchedEffect(Unit) { if (!granted) launcher.launch(Manifest.permission.CAMERA) }
 
     val tu = vm.touchUp
-    val tuShot = tu?.let { vm.shots.getOrNull(it) }?.session
+    val tuUi = tu?.let { vm.shots.getOrNull(it) }
+    val tuShot = tuUi?.session
     if (tu != null && tuShot != null) {
-        TouchUpScreen(tuShot.original, tuShot.mask, onApply = { vm.applyTouchUp(tu, it) }, onCancel = { vm.touchUp = null })
+        TouchUpScreen(tuShot.original, tuUi.mask ?: tuShot.mask, onApply = { vm.applyTouchUp(tu, it) }, onCancel = { vm.touchUp = null })
         return
     }
 
@@ -127,11 +142,29 @@ fun CaptureScreen(onDone: (List<ProcessedShot>) -> Unit, onCancel: () -> Unit, v
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (granted) {
-                CameraPreview(onShot = { bmp -> vm.add(bmp, retakeSlot); retakeSlot = null }, canShoot = vm.shots.size < MAX_SHOTS || retakeSlot != null)
+                val model by vm.model.collectAsStateWithLifecycle()
+                CameraPreview(
+                    onShot = { bmp -> vm.captureError = false; vm.add(bmp, retakeSlot); retakeSlot = null },
+                    onFail = { vm.captureError = true },
+                    canShoot = (vm.shots.size < MAX_SHOTS || retakeSlot != null) && model != PhotoPipeline.ModelState.Preparing,
+                )
+                when {
+                    vm.captureError -> Text(stringResource(R.string.photo_error), color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center).padding(24.dp))
+                    model == PhotoPipeline.ModelState.Preparing -> Text(stringResource(R.string.photo_preparing), modifier = Modifier.align(Alignment.Center).padding(24.dp), color = androidx.compose.ui.graphics.Color.White)
+                }
             } else {
                 Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (asked) Text(stringResource(R.string.photo_camera_denied), color = MaterialTheme.colorScheme.error)
-                    Button(onClick = { launcher.launch(Manifest.permission.CAMERA) }) { Text(stringResource(R.string.photo_allow_camera)) }
+                    // After a denial with no rationale the system will not ask again: send the owner to app settings.
+                    val activity = context.findActivity()
+                    val permanent = asked && activity != null && !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA)
+                    if (permanent) {
+                        Button(onClick = {
+                            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+                        }) { Text(stringResource(R.string.photo_open_settings)) }
+                    } else {
+                        Button(onClick = { launcher.launch(Manifest.permission.CAMERA) }) { Text(stringResource(R.string.photo_allow_camera)) }
+                    }
                 }
             }
             Row(Modifier.align(Alignment.TopCenter).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -150,7 +183,10 @@ fun CaptureScreen(onDone: (List<ProcessedShot>) -> Unit, onCancel: () -> Unit, v
                             else -> Text(stringResource(R.string.photo_error))
                         }
                     }
-                    if (s?.shot?.failed == true) Text(stringResource(R.string.photo_failed_note), style = MaterialTheme.typography.labelSmall)
+                    if (s?.shot?.failed == true) {
+                        val msg = if (s.session?.modelUnavailable == true) R.string.photo_model_unavailable else R.string.photo_failed_note
+                        Text(stringResource(msg), style = MaterialTheme.typography.labelSmall)
+                    }
                     if (s != null) {
                         if (s.session != null) OutlinedButton(onClick = { vm.touchUp = i }) { Text(stringResource(R.string.photo_touch_up), style = MaterialTheme.typography.labelSmall) }
                         OutlinedButton(onClick = { retakeSlot = i }) { Text(stringResource(R.string.photo_retake), style = MaterialTheme.typography.labelSmall) }
@@ -168,8 +204,10 @@ fun CaptureScreen(onDone: (List<ProcessedShot>) -> Unit, onCancel: () -> Unit, v
 }
 
 @Composable
-private fun CameraPreview(onShot: (Bitmap) -> Unit, canShoot: Boolean) {
+private fun CameraPreview(onShot: (Bitmap) -> Unit, onFail: () -> Unit, canShoot: Boolean) {
     val context = LocalContext.current
+    val worker = remember { Executors.newSingleThreadExecutor() }
+    DisposableEffect(Unit) { onDispose { worker.shutdown() } }
     val owner = LocalLifecycleOwner.current
     val previewView = remember { PreviewView(context) }
     val capture = remember {
@@ -204,20 +242,33 @@ private fun CameraPreview(onShot: (Bitmap) -> Unit, canShoot: Boolean) {
         )
         Button(
             onClick = {
-                capture.takePicture(ContextCompat.getMainExecutor(context), object : ImageCapture.OnImageCapturedCallback() {
+                // JPEG decode and rotation run on [worker]; only the hand-off happens on the main thread.
+                val main = ContextCompat.getMainExecutor(context)
+                capture.takePicture(worker, object : ImageCapture.OnImageCapturedCallback() {
                     override fun onCaptureSuccess(image: ImageProxy) {
-                        val bmp = image.toBitmap().let { b ->
-                            val deg = image.imageInfo.rotationDegrees
-                            if (deg == 0) b else Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply { postRotate(deg.toFloat()) }, true)
+                        try {
+                            val bmp = image.toBitmap().let { b ->
+                                val deg = image.imageInfo.rotationDegrees
+                                if (deg == 0) b else Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply { postRotate(deg.toFloat()) }, true)
+                            }
+                            main.execute { onShot(bmp) }
+                        } catch (e: Exception) {
+                            main.execute { onFail() }
+                        } finally {
+                            image.close()
                         }
-                        image.close()
-                        onShot(bmp)
                     }
-                    override fun onError(exception: ImageCaptureException) = Unit
+                    override fun onError(exception: ImageCaptureException) { main.execute { onFail() } }
                 })
             },
             enabled = canShoot && camera != null,
             modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp),
         ) { Text(stringResource(R.string.photo_capture)) }
     }
+}
+
+private tailrec fun Context.findActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

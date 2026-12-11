@@ -26,4 +26,7 @@
     <string name="photo_apply">Apply</string>
     <string name="photo_error">Something went wrong with the photo. Try again.</string>
     <string name="photo_max_shots">Up to 4 photos</string>
+    <string name="photo_preparing">Preparing photo tools…</string>
+    <string name="photo_model_unavailable">Photo cut-out tools could not be installed (needs internet and Google Play services). Cropped the middle instead.</string>
+    <string name="photo_open_settings">Open settings</string>
 </resources>

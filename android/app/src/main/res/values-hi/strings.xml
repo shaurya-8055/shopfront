@@ -26,4 +26,7 @@
     <string name="photo_apply">लगाएँ</string>
     <string name="photo_error">फ़ोटो में कुछ गड़बड़ हुई। फिर कोशिश करें।</string>
     <string name="photo_max_shots">ज़्यादा से ज़्यादा 4 फ़ोटो</string>
+    <string name="photo_preparing">फ़ोटो के औज़ार तैयार हो रहे हैं…</string>
+    <string name="photo_model_unavailable">फ़ोटो काटने के औज़ार नहीं लग सके (इंटरनेट और Google Play services चाहिए)। बीच का हिस्सा काट लिया है।</string>
+    <string name="photo_open_settings">सेटिंग खोलें</string>
 </resources>

@@ -1,6 +1,7 @@
 package com.shaurya.shopfront.camera
 
 import android.graphics.Bitmap
+import java.nio.ByteBuffer
 
 /**
  * Touch-up logic on a plain alpha mask (one byte per pixel, row-major). Erase zeroes pixels, restore puts back the
@@ -9,18 +10,26 @@ import android.graphics.Bitmap
 class MaskEditor(val width: Int, val height: Int, original: ByteArray) {
     private val orig = original.copyOf()
     private val cur = original.copyOf()
-    private val undoStack = ArrayDeque<Map<Int, Byte>>()
-    private var open: LinkedHashMap<Int, Byte>? = null
+
+    /** One whole-mask snapshot per stroke (w*h bytes each, at most [MAX_UNDO]). */
+    private val undoStack = ArrayDeque<ByteArray>()
+    private var open: ByteArray? = null
+    private var dirty = false
 
     fun bytes(): ByteArray = cur.copyOf()
 
-    fun beginStroke() { if (open == null) open = LinkedHashMap() }
+    /** Current alpha at flat index [i], without copying the mask. */
+    fun alphaAt(i: Int): Int = cur[i].toInt() and 0xFF
+
+    fun beginStroke() {
+        if (open == null) { open = cur.copyOf(); dirty = false }
+    }
 
     fun endStroke() {
-        val s = open ?: return
+        val snap = open ?: return
         open = null
-        if (s.isEmpty()) return
-        undoStack.addLast(s)
+        if (!dirty) return
+        undoStack.addLast(snap)
         while (undoStack.size > MAX_UNDO) undoStack.removeFirst()
     }
 
@@ -30,7 +39,6 @@ class MaskEditor(val width: Int, val height: Int, original: ByteArray) {
     private fun dab(cx: Int, cy: Int, r: Int, erase: Boolean) {
         val own = open == null
         if (own) beginStroke()
-        val s = open!!
         val r2 = r.toLong() * r
         for (y in (cy - r).coerceAtLeast(0)..(cy + r).coerceAtMost(height - 1)) {
             for (x in (cx - r).coerceAtLeast(0)..(cx + r).coerceAtMost(width - 1)) {
@@ -38,10 +46,7 @@ class MaskEditor(val width: Int, val height: Int, original: ByteArray) {
                 if (dx * dx + dy * dy > r2) continue
                 val i = y * width + x
                 val v = if (erase) 0.toByte() else orig[i]
-                if (cur[i] != v) {
-                    if (!s.containsKey(i)) s[i] = cur[i]
-                    cur[i] = v
-                }
+                if (cur[i] != v) { cur[i] = v; dirty = true }
             }
         }
         if (own) endStroke()
@@ -49,8 +54,8 @@ class MaskEditor(val width: Int, val height: Int, original: ByteArray) {
 
     fun undo(): Boolean {
         endStroke()
-        val s = undoStack.removeLastOrNull() ?: return false
-        for ((i, v) in s) cur[i] = v
+        val snap = undoStack.removeLastOrNull() ?: return false
+        snap.copyInto(cur)
         return true
     }
 
@@ -78,20 +83,42 @@ class MaskEditor(val width: Int, val height: Int, original: ByteArray) {
 
 object MaskBitmaps {
     fun toBitmap(bytes: ByteArray, w: Int, h: Int): Bitmap {
-        val px = IntArray(w * h) { (bytes[it].toInt() and 0xFF) shl 24 }
-        return Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8).also { it.setPixels(px, 0, w, 0, 0, w, h) }
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8)
+        val rb = bmp.rowBytes
+        val src = if (rb == w) bytes else ByteArray(rb * h).also { for (y in 0 until h) System.arraycopy(bytes, y * w, it, y * rb, w) }
+        bmp.copyPixelsFromBuffer(ByteBuffer.wrap(src))
+        return bmp
     }
 
     fun toBytes(mask: Bitmap): ByteArray {
         val w = mask.width; val h = mask.height
-        val px = IntArray(w * h)
-        mask.getPixels(px, 0, w, 0, 0, w, h)
-        return ByteArray(w * h) { (px[it] ushr 24).toByte() }
+        val rb = mask.rowBytes
+        val buf = ByteBuffer.allocate(rb * h)
+        mask.copyPixelsToBuffer(buf)
+        val raw = buf.array()
+        if (rb == w) return raw
+        return ByteArray(w * h).also { for (y in 0 until h) System.arraycopy(raw, y * rb, it, y * w, w) }
     }
 
     fun resize(bytes: ByteArray, w: Int, h: Int, nw: Int, nh: Int): ByteArray {
         val src = toBitmap(bytes, w, h)
         val scaled = Bitmap.createScaledBitmap(src, nw, nh, true)
         return toBytes(scaled).also { src.recycle(); if (scaled !== src) scaled.recycle() }
+    }
+
+    /**
+     * Bring a mask edited at low resolution back to full size. Pixels whose low-res value did not change keep their
+     * full-res value (edges outside the edit stay sharp); only edited areas take the upscaled low-res result.
+     */
+    fun mergeEdited(full: ByteArray, w: Int, h: Int, lowOrig: ByteArray, lowEdited: ByteArray, lw: Int, lh: Int): ByteArray {
+        val up = resize(lowEdited, lw, lh, w, h)
+        for (y in 0 until h) {
+            val ly = (y * lh / h) * lw
+            for (x in 0 until w) {
+                val li = ly + x * lw / w
+                if (lowOrig[li] == lowEdited[li]) up[y * w + x] = full[y * w + x]
+            }
+        }
+        return up
     }
 }

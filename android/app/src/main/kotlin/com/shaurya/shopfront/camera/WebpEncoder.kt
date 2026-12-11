@@ -17,6 +17,7 @@ object WebpEncoder {
             var q = 80
             var bytes = encode(scaled, q)
             while (bytes.size > MAX_BYTES && q > 30) { q -= 5; bytes = encode(scaled, q) }
+            check(bytes.size <= MAX_BYTES) { "$size px image is ${bytes.size} bytes at quality $q, above 2 MiB" }
             EncodedImage(size, bytes, sha256Hex(bytes))
         } finally {
             if (scaled !== square) scaled.recycle()

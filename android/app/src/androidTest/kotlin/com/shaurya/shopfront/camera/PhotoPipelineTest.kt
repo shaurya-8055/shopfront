@@ -104,6 +104,9 @@ class PhotoPipelineTest {
         val below = Color.red(out.getPixel(800, 1480)) // just under the subject (bottom edge at 1472)
         assertTrue("shadow below subject, was $below", below in 1..250)
         assertWhite(out.getPixel(800, 1599))
+        // The hard (unblurred) shadow would end at about y=1488; a blurred one still darkens y=1505.
+        val soft = Color.red(out.getPixel(800, 1505))
+        assertTrue("blur should reach past the hard edge, was $soft", soft < 254)
         val on = out.getPixel(800, 800)
         assertEquals(200.0, Color.red(on).toDouble(), 3.0)
         val noShadow = Composer.compose(orig, mask, Rect(0, 0, 400, 400), shadow = false)
