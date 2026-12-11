@@ -1,5 +1,6 @@
 package com.shaurya.shopfront.sync
 
+import com.shaurya.shopfront.BuildConfig
 import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.BackoffPolicy
@@ -20,7 +21,7 @@ class OutboxWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val processor: OutboxProcessor,
 ) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result = when (val r = processor.runOnce()) {
+    override suspend fun doWork(): Result = if (!BuildConfig.BACKGROUND_SYNC) Result.success() else when (val r = processor.runOnce()) {
         RunResult.Drained, RunResult.Paused -> Result.success() // Paused: sign-in re-enqueues (SyncScheduler.resume)
         is RunResult.Retry ->
             if (r.rateLimited) { enqueue(applicationContext, delaySeconds = 30); Result.success() } // fixed wait, no backoff growth

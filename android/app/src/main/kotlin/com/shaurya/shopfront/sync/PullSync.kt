@@ -1,5 +1,6 @@
 package com.shaurya.shopfront.sync
 
+import com.shaurya.shopfront.BuildConfig
 import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -59,7 +60,8 @@ class PullSync(
 
     private val lock = Mutex() // the 2-min loop, pullNow and the worker never run two pulls at once
 
-    suspend fun canPull(): Boolean = hasToken() && !block.isBlocked()
+    /** BACKGROUND_SYNC is false only in the benchmark build type: no pull from the loop, PullWorker or the outbox. */
+    suspend fun canPull(): Boolean = BuildConfig.BACKGROUND_SYNC && hasToken() && !block.isBlocked()
 
     /** Pulls every page. [onPage] gets the rows applied by each page (C13). `lastSuccessAt` is set only on a clean finish. */
     suspend fun pullAll(onPage: (Int) -> Unit = {}): PullOutcome = lock.withLock {

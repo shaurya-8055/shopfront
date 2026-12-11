@@ -55,6 +55,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tokenSource.attach(this)
+        // Benchmark build types only (BACKGROUND_SYNC is false there). The seed class exists only in src/benchmark, hence reflection.
+        if (!BuildConfig.BACKGROUND_SYNC) {
+            Class.forName("com.shaurya.shopfront.core.BenchmarkSeed").getMethod("maybeSeed", android.app.Activity::class.java).invoke(null, this)
+        }
         handleWake(intent)
         enableEdgeToEdge()
         setContent {

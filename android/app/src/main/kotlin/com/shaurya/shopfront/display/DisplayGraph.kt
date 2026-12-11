@@ -25,6 +25,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -36,6 +38,7 @@ import com.shaurya.shopfront.R
 import com.shaurya.shopfront.kiosk.KioskChrome
 import com.shaurya.shopfront.update.UpdateWorker
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun DisplayGraph(sync: DisplaySyncViewModel = hiltViewModel(), vm: DisplayViewModel = hiltViewModel()) {
     val ctx = LocalContext.current
@@ -56,7 +59,8 @@ fun DisplayGraph(sync: DisplaySyncViewModel = hiltViewModel(), vm: DisplayViewMo
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    // testTagsAsResourceId: lets UiAutomator (macrobenchmarks, profile generator) find the grid/tile/detail test tags.
+    Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
         when (val s = state) {
             is FirstSync.Running -> StatusScreen {
                 Text(stringResource(R.string.display_sync_title), style = MaterialTheme.typography.headlineMedium)

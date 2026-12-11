@@ -1,5 +1,6 @@
 package com.shaurya.shopfront.display
 
+import com.shaurya.shopfront.BuildConfig
 import android.content.Context
 import android.util.Log
 import androidx.hilt.work.HiltWorker
@@ -81,7 +82,7 @@ class TapUploadWorker @AssistedInject constructor(
     private val creds: CredentialStore,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        if (modes.mode.first() != Mode.DISPLAY || block.isBlocked()) return Result.success()
+        if (!BuildConfig.BACKGROUND_SYNC || modes.mode.first() != Mode.DISPLAY || block.isBlocked()) return Result.success()
         val uploader = TapUploader(
             store, { k, b -> call { api.taps(k, b) } }, authLost(block, creds), log = { Log.w("TapUpload", it) },
         )

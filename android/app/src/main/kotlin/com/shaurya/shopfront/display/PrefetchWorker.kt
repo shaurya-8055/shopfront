@@ -1,5 +1,6 @@
 package com.shaurya.shopfront.display
 
+import com.shaurya.shopfront.BuildConfig
 import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.Constraints
@@ -39,7 +40,7 @@ class PrefetchWorker @AssistedInject constructor(
     private val block: AuthBlock,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        if (modes.mode.first() != Mode.DISPLAY || block.isBlocked()) return Result.success()
+        if (!BuildConfig.BACKGROUND_SYNC || modes.mode.first() != Mode.DISPLAY || block.isBlocked()) return Result.success()
         val loader = SingletonImageLoader.get(applicationContext)
         val local = photosDir(applicationContext)
         var failed = false

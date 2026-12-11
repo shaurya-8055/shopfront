@@ -14,3 +14,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "shopfront"
 include(":app")
+include(":benchmark")
+include(":baselineprofile")
