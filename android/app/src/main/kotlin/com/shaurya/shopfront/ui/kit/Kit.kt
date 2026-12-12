@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -124,5 +125,18 @@ fun BrandHeader(modifier: Modifier = Modifier) {
     ) {
         BrandMark(32.dp)
         BrandTitle(compact = true)
+    }
+}
+
+/** Top-40% gradient hero for the chooser and sign-in screens. Call inside a full-height Column. */
+@Composable
+fun ColumnScope.BrandHero() {
+    Column(
+        Modifier.fillMaxWidth().weight(0.4f).brandGradient().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        BrandMark(64.dp)
+        BrandTitle()
     }
 }

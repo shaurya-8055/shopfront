@@ -5,7 +5,28 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import com.shaurya.shopfront.ui.theme.Brand
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -31,9 +52,33 @@ fun isAdmin(c: com.shaurya.shopfront.data.Creds?) = c?.me?.role == "ADMIN"
 @Composable
 fun AdminHome(onBack: () -> Unit, onBulk: () -> Unit, onUsers: () -> Unit, onDevices: () -> Unit, onStats: () -> Unit) {
     AdminScaffold(stringResource(R.string.admin_title), onBack) {
+        val tiles = listOf(
+            Triple(R.string.admin_bulk, Icons.Default.Edit, onBulk),
+            Triple(R.string.admin_users, Icons.Default.Person, onUsers),
+            Triple(R.string.admin_devices, Icons.Default.Phone, onDevices),
+            Triple(R.string.admin_stats, Icons.Default.Info, onStats),
+        )
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            listOf(R.string.admin_bulk to onBulk, R.string.admin_users to onUsers, R.string.admin_devices to onDevices, R.string.admin_stats to onStats)
-                .forEach { (label, go) -> Button(go, Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(label)) } }
+            tiles.chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    pair.forEach { (label, icon, go) -> AdminTile(label, icon, go, Modifier.weight(1f)) }
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun AdminTile(@StringRes label: Int, icon: ImageVector, onClick: () -> Unit, modifier: Modifier) {
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier.heightIn(min = 120.dp).clip(shape).background(Color.White).border(1.dp, Brand.Line, shape).clickable(onClick = onClick).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size(48.dp).background(Brand.Ice, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = Brand.Blue)
+        }
+        Text(stringResource(label), fontWeight = FontWeight.W700, textAlign = TextAlign.Center)
     }
 }

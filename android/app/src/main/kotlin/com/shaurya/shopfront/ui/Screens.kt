@@ -22,12 +22,23 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.shaurya.shopfront.R
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.graphics.Color
+import com.shaurya.shopfront.ui.kit.BrandHero
+import com.shaurya.shopfront.ui.theme.Brand
 
 @Composable
 fun ChooserScreen(onSignIn: () -> Unit, onPairTablet: () -> Unit) {
-    Surface(Modifier.fillMaxSize()) {
+    Surface(Modifier.fillMaxSize(), color = Color.White) {
+      Column(Modifier.fillMaxSize()) {
+        BrandHero()
         Column(
-            Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+            Modifier.fillMaxWidth().weight(0.6f).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -40,10 +51,15 @@ fun ChooserScreen(onSignIn: () -> Unit, onPairTablet: () -> Unit) {
             Button(onClick = onSignIn, modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().heightIn(min = 56.dp)) {
                 Text(stringResource(R.string.chooser_sign_in), style = MaterialTheme.typography.titleMedium)
             }
-            OutlinedButton(onClick = onPairTablet, modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().heightIn(min = 56.dp)) {
-                Text(stringResource(R.string.chooser_pair_tablet), style = MaterialTheme.typography.titleMedium)
+            OutlinedButton(
+                onClick = onPairTablet,
+                modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().heightIn(min = 56.dp),
+                border = BorderStroke(1.dp, Brand.Blue),
+            ) {
+                Text(stringResource(R.string.chooser_pair_tablet), style = MaterialTheme.typography.titleMedium, color = Brand.Blue)
             }
         }
+      }
     }
 }
 

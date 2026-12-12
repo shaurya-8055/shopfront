@@ -20,6 +20,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.shaurya.shopfront.R
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.graphics.Color
+import com.shaurya.shopfront.ui.kit.BrandHero
 
 @Composable
 fun SignInScreen(ui: SignInUi, onSignIn: () -> Unit, onRetry: () -> Unit) {
@@ -53,15 +60,18 @@ fun DisabledScreen() = SignInColumn(R.string.signin_disabled) {}
 
 @Composable
 private fun SignInColumn(@StringRes title: Int, content: @Composable () -> Unit) {
-    Surface(Modifier.fillMaxSize()) {
+    Surface(Modifier.fillMaxSize(), color = Color.White) {
+      Column(Modifier.fillMaxSize()) {
+        BrandHero()
         Column(
-            Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+            Modifier.fillMaxWidth().weight(0.6f).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(stringResource(title), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
             content()
         }
+      }
     }
 }
 
