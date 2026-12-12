@@ -41,6 +41,7 @@ val Jakarta = FontFamily(
 )
 
 // White surfaces, blue accent. Light only: the shop is a bright counter, not a night-mode app.
+// outline #9DB0CF: field and button borders (≥3:1); Line stays for cards
 private val Colors = lightColorScheme(
     primary = Brand.Blue,
     onPrimary = Color.White,
@@ -51,9 +52,9 @@ private val Colors = lightColorScheme(
     surfaceVariant = Brand.Ice,
     onSurface = Brand.Ink,
     onSurfaceVariant = Brand.Muted,
-    outline = Brand.Line,
+    outline = Color(0xFF9DB0CF),
     outlineVariant = Brand.Line,
-    error = Color(0xFFD64550),
+    error = Color(0xFFC93A46),
 )
 
 private val BrandShapes = Shapes(
