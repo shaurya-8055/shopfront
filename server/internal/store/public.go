@@ -39,10 +39,11 @@ type PublicPage struct {
 	Products   []PublicProduct  // this page, at most PublicPageSize
 	HasMore    bool
 	Total      int // visible products in the category scope, ignoring Search, Filter and page
+	Matching   int // products matching category, Search and Filter, ignoring page
 }
 
 var publicFilters = map[string]string{
-	"offer":  `p.mrp_paise IS NOT NULL AND p.mrp_paise > p.price_paise`,
+	"offer":  `p.price_paise > 0 AND p.mrp_paise IS NOT NULL AND p.mrp_paise > p.price_paise`,
 	"u10":    `p.price_paise > 0 AND p.price_paise < 1000`,
 	"10to50": `p.price_paise BETWEEN 1000 AND 5000`,
 	"o50":    `p.price_paise > 5000`,
@@ -152,6 +153,10 @@ func (s *Store) PublicCatalog(ctx context.Context, q PublicQuery) (PublicPage, e
 	}
 	if f, ok := publicFilters[q.Filter]; ok {
 		where += ` AND (` + f + `)`
+	}
+	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM products p
+		JOIN categories c ON c.id = p.category_id AND c.deleted = 0 AND c.is_hidden = 0 WHERE `+where, args...).Scan(&pg.Matching); err != nil {
+		return pg, err
 	}
 	order, ok := publicSorts[q.Sort]
 	if !ok {

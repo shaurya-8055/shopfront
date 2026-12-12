@@ -224,6 +224,7 @@ func TestPublicCatalog_Filters(t *testing.T) {
 	cat := pubCat(t, s, "A", 0, false)
 	p := pubPriced(t, s, cat.ID, 5, 10, 50, 0)
 	p[51] = mustProd(t, s, cat.ID, func(x *Product) { x.NameEN = "p51"; x.PricePaise = 5100; x.MrpPaise = i64(6000) })
+	mustProd(t, s, cat.ID, func(x *Product) { x.NameEN = "ask"; x.PricePaise = 0; x.MrpPaise = i64(500) }) // ask-for-price: not an offer
 	for _, c := range []struct {
 		f    string
 		want []string
@@ -232,9 +233,15 @@ func TestPublicCatalog_Filters(t *testing.T) {
 		{"u10", []string{p[5].ID}},
 		{"10to50", []string{p[10].ID, p[50].ID}},
 		{"o50", []string{p[51].ID}},
-		{"bogus", []string{p[0].ID, p[10].ID, p[5].ID, p[50].ID, p[51].ID}},
+		{"bogus", nil}, // set below
 	} {
 		got := pubIDs(pubQ(t, s, PublicQuery{Filter: c.f}))
+		if c.f == "bogus" {
+			if len(got) != 6 {
+				t.Fatalf("bogus: %v", got)
+			}
+			continue
+		}
 		if len(got) != len(c.want) {
 			t.Fatalf("%s: %v want %v", c.f, got, c.want)
 		}
@@ -247,6 +254,16 @@ func TestPublicCatalog_Filters(t *testing.T) {
 				t.Fatalf("%s: %v want %v", c.f, got, c.want)
 			}
 		}
+	}
+}
+
+func TestPublicCatalog_MatchingCount(t *testing.T) {
+	s := OpenTest(t)
+	cat := pubCat(t, s, "A", 0, false)
+	pubPriced(t, s, cat.ID, 5, 10)
+	mustProd(t, s, cat.ID, func(x *Product) { x.NameEN = "deal"; x.PricePaise = 5100; x.MrpPaise = i64(6000) })
+	if pg := pubQ(t, s, PublicQuery{Filter: "offer"}); pg.Matching != 1 || pg.Total != 3 {
+		t.Fatalf("matching %d total %d", pg.Matching, pg.Total)
 	}
 }
 

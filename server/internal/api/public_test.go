@@ -85,7 +85,7 @@ func TestPublic_HidesPrivate(t *testing.T) {
 	if vp, err := st.GetProduct(t.Context(), vis.ID); err != nil || vp.UpdatedByName == nil || *vp.UpdatedByName != "Asha" {
 		t.Fatalf("private read must carry the staff name (else the Asha check proves nothing): %+v %v", vp, err)
 	}
-	pubProduct(t, st, c.ID, "Hidden pen", func(p *store.Product) { p.IsHidden = true })
+	pubProduct(t, st, c.ID, "Hidden pen", func(p *store.Product) { p.IsHidden, p.IsFeatured = true, true })
 	pubProduct(t, st, hc.ID, "Shelf item", nil)
 	d := pubProduct(t, st, c.ID, "Deleted pen", nil)
 	if err := st.DeleteProduct(t.Context(), pubActor(t, st), d.ID); err != nil {
@@ -168,6 +168,16 @@ func TestPublic_FilterAndSortParams(t *testing.T) {
 	_, _, body = pubGet(t, srv, "/?c="+c.ID+"&q=er&lang=hi")
 	if !strings.Contains(html.UnescapeString(body), `href="/?c=`+c.ID+`&f=offer&lang=hi&q=er"`) {
 		t.Fatal("chip link loses c/q/lang")
+	}
+	for _, n := range []string{"Deal1", "Deal2"} {
+		pubProduct(t, st, c.ID, n, func(p *store.Product) { m := int64(9900); p.PricePaise, p.MrpPaise = 5000, &m })
+	}
+	pubProduct(t, st, c.ID, "NoPriceMrp", func(p *store.Product) { m := int64(900); p.PricePaise, p.MrpPaise = 0, &m })
+	for _, u := range []string{"/?f=offer", "/?c=" + c.ID + "&f=offer"} {
+		_, _, body = pubGet(t, srv, u)
+		if !strings.Contains(body, "<p>2 items</p>") || strings.Contains(body, "NoPriceMrp") {
+			t.Fatalf("%s: hero count must match the 2 listed offers", u)
+		}
 	}
 	_, _, body = pubGet(t, srv, "/?f=junk&sort=junk")
 	if !strings.Contains(body, `class="slides"`) || strings.Contains(body, "noindex") {

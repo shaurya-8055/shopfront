@@ -28,12 +28,12 @@
 </div></header>
 <div class="page">
 <nav id="cats" class="cats" aria-label="{{.L.NavCats}}">
-<div class="sh"><b>{{.L.NavCats}}</b><a class="x" href="#" aria-label="{{.L.Close}}">×</a></div>
+<div class="sh"><b>{{.L.NavCats}}</b><a class="x" href="#_" aria-label="{{.L.Close}}">×</a></div>
 <a class="cat{{if and (not .Cat) (not .F)}} on{{end}}" href="{{.HomeHref}}"><span class="ci">{{template "grid"}}</span><span class="cn">{{.L.All}}<small>{{.AllCount}}</small></span></a>
 {{range .Cats}}<a class="cat{{if .On}} on{{end}}" href="{{.Href}}"><span class="ci"><img src="{{asset (print .Icon ".webp")}}" width="28" height="28" alt=""></span><span class="cn">{{.Label}}<small>{{.Count}}</small></span></a>
 {{end}}<a class="cat{{if eq .F "offer"}} on{{end}}" href="{{.OfferHref}}"><span class="ci"><img src="{{asset "label.webp"}}" width="28" height="28" alt=""></span><span class="cn">{{.L.OnOffer}}</span></a>
 </nav>
-<a class="shade" href="#" tabindex="-1" aria-hidden="true"></a>
+<a class="shade" href="#_" tabindex="-1" aria-hidden="true"></a>
 <main>
 {{if .Home}}
 <div class="slides">

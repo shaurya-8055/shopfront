@@ -189,6 +189,7 @@ function paint() {
   if (!wa) return;
   const t = totals(cart);
   cc.textContent = t.count;
+  cc.hidden = !t.count;
   bar.hidden = !t.count;
   bar.replaceChildren(h("span", {}, count(t.count) + " · " + rupees(t.paise)), h("span", {}, L.viewCart + " ›"));
   for (const [slot, it] of slots) swap(slot, ctl(it)); // every copy of a product (Trending and the grid)

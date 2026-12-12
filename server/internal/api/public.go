@@ -296,6 +296,9 @@ func (a *app) publicPage(w http.ResponseWriter, r *http.Request) {
 	if p.Cat == "" {
 		v.HeroSub = items(res.Total)
 	}
+	if p.F != "" {
+		v.HeroSub = items(res.Matching)
+	}
 	allChip := L.All
 	if p.Q == "" {
 		allChip += " (" + strconv.Itoa(res.Total) + ")"
