@@ -76,6 +76,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.paging.LoadState
@@ -510,18 +511,20 @@ private fun ListControl(p: ProductEntity, hindi: Boolean, list: ListActions) {
 
 /** Blue − qty + control; also used on the counter list. */
 @Composable
-internal fun Stepper(qty: Int, onQty: (Int) -> Unit) {
-    Row(Modifier.height(48.dp).background(Brand.Blue, ChipShape), verticalAlignment = Alignment.CenterVertically) {
-        StepButton("−", stringResource(R.string.display_less_cd)) { onQty(qty - 1) }
-        Text("$qty", Modifier.widthIn(min = 24.dp), color = Color.White, fontWeight = FontWeight.W800, fontSize = 17.sp, textAlign = TextAlign.Center)
-        StepButton("+", stringResource(R.string.display_more_cd)) { onQty(qty + 1) }
+internal fun Stepper(qty: Int, large: Boolean = false, onQty: (Int) -> Unit) {
+    val h = if (large) 64.dp else 48.dp
+    val w = if (large) 64.dp else 40.dp
+    Row(Modifier.height(h).background(Brand.Blue, ChipShape), verticalAlignment = Alignment.CenterVertically) {
+        StepButton("−", stringResource(R.string.display_less_cd), w, h) { onQty(qty - 1) }
+        Text("$qty", Modifier.widthIn(min = if (large) 40.dp else 24.dp), color = Color.White, fontWeight = FontWeight.W800, fontSize = if (large) 24.sp else 17.sp, textAlign = TextAlign.Center)
+        StepButton("+", stringResource(R.string.display_more_cd), w, h) { onQty(qty + 1) }
     }
 }
 
 @Composable
-private fun StepButton(symbol: String, description: String, onClick: () -> Unit) {
+private fun StepButton(symbol: String, description: String, w: Dp, h: Dp, onClick: () -> Unit) {
     Box(
-        Modifier.size(width = 40.dp, height = 48.dp).clip(ChipShape).semantics { contentDescription = description }.clickable(onClick = onClick),
+        Modifier.size(width = w, height = h).clip(ChipShape).semantics { contentDescription = description }.clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(symbol, Modifier.clearAndSetSemantics {}, color = Color.White, fontWeight = FontWeight.W800, fontSize = 22.sp)

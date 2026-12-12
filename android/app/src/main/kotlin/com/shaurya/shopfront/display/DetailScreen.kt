@@ -2,8 +2,9 @@ package com.shaurya.shopfront.display
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -88,20 +89,21 @@ fun DetailScreen(
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.display_back))
                 }
-                Text(p.title(hindi), color = Brand.Ink, fontWeight = FontWeight.W800, style = MaterialTheme.typography.headlineMedium)
-                Text(Money.format(p.pricePaise, p.unitOf(), hindi), color = Brand.Blue, fontWeight = FontWeight.W800, style = MaterialTheme.typography.headlineMedium)
-                if (Money.showMrp(p.pricePaise, p.mrpPaise)) {
-                    Text(
-                        stringResource(R.string.display_mrp, Money.format(p.mrpPaise!!, p.unitOf(), hindi)),
-                        color = Brand.Muted,
-                        textDecoration = TextDecoration.LineThrough,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(p.title(hindi), color = Brand.Ink, fontWeight = FontWeight.W800, style = MaterialTheme.typography.headlineMedium)
+                    Text(Money.format(p.pricePaise, p.unitOf(), hindi), color = Brand.Blue, fontWeight = FontWeight.W800, style = MaterialTheme.typography.headlineMedium)
+                    if (Money.showMrp(p.pricePaise, p.mrpPaise)) {
+                        Text(
+                            stringResource(R.string.display_mrp, Money.format(p.mrpPaise!!, p.unitOf(), hindi)),
+                            color = Brand.Muted,
+                            textDecoration = TextDecoration.LineThrough,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                    val off = Money.offPercent(p.pricePaise, p.mrpPaise)
+                    if (off > 0) Tag(stringResource(R.string.display_off, off))
+                    p.packSize?.let { Text(it, color = Brand.Muted, style = MaterialTheme.typography.titleMedium) }
                 }
-                val off = Money.offPercent(p.pricePaise, p.mrpPaise)
-                if (off > 0) Tag(stringResource(R.string.display_off, off))
-                p.packSize?.let { Text(it, color = Brand.Muted, style = MaterialTheme.typography.titleMedium) }
-                Box(Modifier.weight(1f))
                 if (qty == 0) {
                     Button(onAdd, Modifier.fillMaxWidth().height(64.dp), shape = ChipShape) {
                         Icon(Icons.Default.ShoppingCart, null)
@@ -109,7 +111,7 @@ fun DetailScreen(
                         Text(stringResource(R.string.display_add_to_list), fontWeight = FontWeight.W800, fontSize = 20.sp)
                     }
                 } else {
-                    Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) { Stepper(qty, onSetQty) }
+                    Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) { Stepper(qty, large = true, onQty = onSetQty) }
                 }
                 Text(
                     stringResource(R.string.display_ask_counter),
