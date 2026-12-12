@@ -77,6 +77,7 @@ fun DisplayNav(
         val listCount by vm.counter.count.collectAsState()
         val listTotal by vm.counter.totalPaise.collectAsState()
         val qty = remember(lines) { lines.associate { it.id to it.qty } } // read from the collected lines so tiles recompose
+        LaunchedEffect(listCount) { if (listCount == 0) showList = false } // stepping the last line to 0 closes the list
         HomeScreen(
             query, { vm.query.value = it }, categories, selected, { vm.category.value = it },
             featured, products, lastSuccess, nowMs, hindi, disconnected,

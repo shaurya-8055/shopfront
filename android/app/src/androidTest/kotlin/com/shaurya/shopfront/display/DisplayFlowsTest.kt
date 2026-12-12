@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
@@ -278,6 +279,7 @@ class DisplayFlowsTest {
     @Test fun slideshowClearsAnOpenCounterList(): Unit = runBlocking {
         seed(); show(); waitForItem("Notebook")
         rule.onNodeWithContentDescription(str(R.string.display_add_cd, "Notebook")).performClick()
+        waitForTag("counter-bar")
         rule.onNodeWithTag("counter-bar").performClick(); waitForTag("counter-list")
         clock += 91_000
         waitForTag("slideshow")
@@ -287,12 +289,14 @@ class DisplayFlowsTest {
     }
     @Test fun onOfferChipShowsOnlyOffers(): Unit = runBlocking {
         seed(); show(); waitForItem("Blue pen")
-        rule.onNodeWithText(str(R.string.display_filter_offer)).performClick()
+        waitForItem(str(R.string.display_filter_offer))
+        rule.onNodeWithText(str(R.string.display_filter_offer)).performScrollTo().performClick()
         rule.waitUntil(10_000) { revealed("Notebook", "grid") && !revealed("Blue pen", "grid") } // Notebook ₹50, MRP ₹60
     }
     @Test fun hiddenSelectedCategoryFallsBackToAll(): Unit = runBlocking {
         seed(); show(); waitForItem("Rates", "chips"); rule.onNodeWithText("Rates").performClick(); waitForTag("row")
         db.catalogDao().upsertCategories(listOf(CategoryEntity("c2", "Rates", null, 1, "PRICE_LIST", true, 2, false, "t", null, null)))
+        waitForTag("featured") // Trending is back, so the selection fell back to All; checked before scrolling disposes it
         waitForItem("Blue pen") // grid shows All again
         rule.onAllNodesWithTag("row").assertCountEquals(0)
     }

@@ -145,7 +145,7 @@ fun HomeScreen(
     val cat = categories.firstOrNull { it.id == selected }
     val priceList = cat?.displayStyle == "PRICE_LIST"
     val iconOf = remember(categories) { categories.associate { it.id to categoryIcon(it.nameEn) } }
-    val list = ListActions(qtyOf, onAdd, onSetQty)
+    val list = remember(qtyOf, onAdd, onSetQty) { ListActions(qtyOf, onAdd, onSetQty) }
     Surface(Modifier.fillMaxSize(), color = Color.White) {
         Box(Modifier.safeDrawingPadding()) {
             Column(Modifier.fillMaxSize()) {
@@ -157,7 +157,16 @@ fun HomeScreen(
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
-                Header(query, onQuery, lastSuccessAt, nowMs, onScan, onToggleLanguage, listCount, onShowList)
+                Header(query, onQuery, onScan, onToggleLanguage, listCount, onShowList)
+                if (lastSuccessAt != null && nowMs - lastSuccessAt > STALE_MS) {
+                    // A slim strip under the header, so it never squeezes the header row.
+                    Text(
+                        stringResource(R.string.display_updated, formatWhen(Instant.ofEpochMilli(lastSuccessAt).toString(), Instant.ofEpochMilli(nowMs))),
+                        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).background(Brand.Ice, ChipShape).padding(horizontal = 12.dp, vertical = 6.dp),
+                        color = Brand.Muted,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
                 Row(Modifier.weight(1f)) {
                     LazyColumn(
                         Modifier.width(200.dp).fillMaxHeight().testTag("chips"),
@@ -230,8 +239,6 @@ private class ListActions(val qtyOf: (String) -> Int, val onAdd: (ProductEntity)
 private fun Header(
     query: String,
     onQuery: (String) -> Unit,
-    lastSuccessAt: Long?,
-    nowMs: Long,
     onScan: (() -> Unit)?,
     onToggleLanguage: () -> Unit,
     listCount: Int,
@@ -255,16 +262,8 @@ private fun Header(
         )
     }
 
-    // Stale chip, Scan and the language toggle, in that order.
+    // Scan and the language toggle.
     @Composable fun Controls() {
-        if (lastSuccessAt != null && nowMs - lastSuccessAt > STALE_MS) {
-            Text(
-                stringResource(R.string.display_updated, formatWhen(Instant.ofEpochMilli(lastSuccessAt).toString(), Instant.ofEpochMilli(nowMs))),
-                Modifier.background(Color.White.copy(alpha = 0.18f), ChipShape).padding(horizontal = 12.dp, vertical = 8.dp),
-                color = Color.White,
-                style = MaterialTheme.typography.labelLarge,
-            )
-        }
         if (onScan != null) {
             Button(
                 onClick = onScan,
@@ -276,7 +275,7 @@ private fun Header(
         LanguageToggle(onToggleLanguage)
     }
 
-    @Composable fun QrPill() {
+    @Composable fun QrPill(showSub: Boolean) {
         Row(
             Modifier.background(Color.White, RoundedCornerShape(14.dp)).padding(start = 6.dp, top = 6.dp, bottom = 6.dp, end = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(9.dp),
@@ -287,7 +286,7 @@ private fun Header(
             Image(qr, null, Modifier.size(96.dp).testTag("browse-qr"), filterQuality = FilterQuality.None)
             Column {
                 Text(stringResource(R.string.display_browse_home), color = Brand.Ink, fontWeight = FontWeight.W700, fontSize = 14.sp)
-                Text(stringResource(R.string.display_browse_sub), color = Brand.Muted, fontSize = 12.sp)
+                if (showSub) Text(stringResource(R.string.display_browse_sub), color = Brand.Muted, fontSize = 12.sp)
             }
             Image(painterResource(R.drawable.ic_whatsapp), null, Modifier.size(24.dp))
         }
@@ -295,24 +294,26 @@ private fun Header(
 
     @Composable fun ListButton() {
         Box {
-            IconButton(onShowList, Modifier.size(56.dp)) {
-                Icon(Icons.Default.ShoppingCart, stringResource(R.string.display_show_counter), Modifier.size(30.dp), tint = Color.White)
+            val any = listCount > 0
+            IconButton(onShowList, Modifier.size(56.dp), enabled = any) { // an empty list has nothing to show
+                Icon(Icons.Default.ShoppingCart, stringResource(R.string.display_show_counter), Modifier.size(30.dp), tint = if (any) Color.White else Brand.Muted)
             }
             CountBadge(listCount, Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp))
         }
     }
 
     BoxWithConstraints(Modifier.fillMaxWidth().brandGradient().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        val roomy = maxWidth >= 1400.dp // below this the QR pill drops its sub-line
         if (maxWidth >= 900.dp) {
+            // The cart sits outside the weighted part, so it is measured first and can never be squeezed or clipped.
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                BrandMark(46.dp)
-                // The kit's full title is 40sp on a tablet, too big for a one-row header; the mockup's name is about 25.
-                MaterialTheme(typography = MaterialTheme.typography.copy(headlineMedium = MaterialTheme.typography.headlineSmall.copy(fontSize = 25.sp))) {
-                    BrandTitle()
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BrandMark(46.dp)
+                    BrandTitle(compact = true)
+                    Search(Modifier.weight(1f).widthIn(min = 240.dp)) // takes what the fixed-width children leave
+                    Controls()
+                    QrPill(showSub = roomy)
                 }
-                Search(Modifier.weight(1f))
-                Controls()
-                QrPill()
                 ListButton()
             }
         } else {
@@ -329,7 +330,7 @@ private fun Header(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    QrPill() // first, so "Browse from home" is always on screen
+                    QrPill(showSub = roomy) // first, so "Browse from home" is always on screen
                     Controls()
                 }
             }
