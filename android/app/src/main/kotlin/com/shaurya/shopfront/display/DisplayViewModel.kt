@@ -10,6 +10,8 @@ import com.shaurya.shopfront.data.db.CatalogDao
 import com.shaurya.shopfront.data.db.CategoryEntity
 import com.shaurya.shopfront.data.db.FtsQuery
 import com.shaurya.shopfront.data.db.MiscDao
+import com.shaurya.shopfront.data.db.ProductFilter
+import com.shaurya.shopfront.data.db.ProductSort
 import com.shaurya.shopfront.data.db.ProductWithCover
 import com.shaurya.shopfront.data.db.ProductWithPhotos
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -46,17 +48,42 @@ class DisplayViewModel @Inject constructor(
     val slideshow: StateFlow<List<ProductWithCover>> = dao.slideshow(SLIDES, includeHidden = false).state(emptyList())
     val lastSuccessAt: StateFlow<Long?> = misc.syncStateFlow().map { it?.lastSuccessAt }.state(null)
 
+    val filter = MutableStateFlow(ProductFilter.ALL)
+    val sort = MutableStateFlow(ProductSort.RECOMMENDED)
+
+    /** The chosen category, or null (All) when it is not in [categories], e.g. hidden or deleted by a sync. */
+    val selectedCategory: StateFlow<String?> = combine(category, categories) { c, cats ->
+        c?.takeIf { id -> cats.any { it.id == id } }
+    }.state(null)
+
+    val categoryCounts: StateFlow<Map<String, Int>> = dao.categoryCounts(includeHidden = false)
+        .map { rows -> rows.associate { it.categoryId to it.count } }.state(emptyMap())
+
+    private data class Browse(val q: String, val c: String?, val f: ProductFilter, val s: ProductSort)
+
+    private val browse = combine(query, selectedCategory, filter, sort) { q, c, f, s -> Browse(q, c, f, s) }
+
     /** Browsing pages through Room; a search runs the FTS query and shows the (short) match list as one page. */
-    val products: Flow<PagingData<ProductWithCover>> = combine(query, category) { q, c -> q to c }
-        .flatMapLatest { (q, c) ->
-            if (q.isBlank()) {
-                Pager(PagingConfig(pageSize = 30, enablePlaceholders = false)) { dao.pagingProducts(c, includeHidden = false) }.flow
+    val products: Flow<PagingData<ProductWithCover>> = browse
+        .flatMapLatest { b ->
+            if (b.q.isBlank()) {
+                Pager(PagingConfig(pageSize = 30, enablePlaceholders = false)) {
+                    dao.displayProducts(b.c, b.f.name, b.s.name, includeHidden = false)
+                }.flow
             } else {
-                (FtsQuery.from(q)?.let { dao.search(it, includeHidden = false) } ?: flowOf(emptyList()))
-                    .map { rows -> PagingData.from(rows.filter { c == null || it.product.categoryId == c }) }
+                searchRows(b).map { PagingData.from(it) }
             }
         }
         .cachedIn(viewModelScope)
+
+    private fun searchRows(b: Browse): Flow<List<ProductWithCover>> =
+        FtsQuery.from(b.q)?.let { dao.displaySearch(it, b.c, b.f.name, b.s.name, includeHidden = false) } ?: flowOf(emptyList())
+
+    /** Count behind the hero line: the filtered list size, or the match count while searching. */
+    val heroCount: StateFlow<Int> = browse
+        .flatMapLatest { b ->
+            if (b.q.isBlank()) dao.displayCount(b.c, b.f.name, includeHidden = false) else searchRows(b).map { it.size }
+        }.state(0)
 
     fun product(id: String): Flow<ProductWithPhotos?> = dao.product(id)
 
@@ -72,6 +99,8 @@ class DisplayViewModel @Inject constructor(
     fun reset() {
         query.value = ""
         category.value = null
+        filter.value = ProductFilter.ALL
+        sort.value = ProductSort.RECOMMENDED
     }
 
     private companion object { const val SLIDES = 30 }

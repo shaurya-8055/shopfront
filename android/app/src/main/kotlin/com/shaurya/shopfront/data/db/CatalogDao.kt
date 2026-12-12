@@ -14,6 +14,13 @@ private const val VISIBLE = "p.deleted = 0 AND (:includeHidden = 1 OR (p.is_hidd
 private const val COVER = "p.*, ph.sha_thumb AS cover_thumb, ph.sha_medium AS cover_medium FROM product p " +
     "LEFT JOIN photo ph ON ph.id = (SELECT id FROM photo WHERE product_id = p.id AND deleted = 0 " +
     "ORDER BY position, created_at LIMIT 1)"
+// Same predicates and order as the website (server/internal/store/public.go). Rs 0 is out of every price filter.
+private const val FILTER = "(:filter = 'ALL' OR (:filter = 'OFFER' AND p.price_paise > 0 AND p.mrp_paise IS NOT NULL " +
+    "AND p.mrp_paise > p.price_paise) OR (:filter = 'U10' AND p.price_paise > 0 AND p.price_paise < 1000) " +
+    "OR (:filter = 'R10_50' AND p.price_paise BETWEEN 1000 AND 5000) OR (:filter = 'O50' AND p.price_paise > 5000))"
+private const val ORDER = "CASE WHEN :sort = 'RECOMMENDED' THEN 0 ELSE p.price_paise = 0 END, " +
+    "CASE WHEN :sort = 'PRICE_ASC' THEN p.price_paise END, " +
+    "CASE WHEN :sort = 'PRICE_DESC' THEN p.price_paise END DESC, p.name_en, p.id"
 
 @Dao
 abstract class CatalogDao {
@@ -37,6 +44,19 @@ abstract class CatalogDao {
     @Query("SELECT $COVER JOIN product_fts f ON f.rowid = p.rowid WHERE product_fts MATCH :ftsQuery AND $VISIBLE " +
         "ORDER BY p.name_en, p.id")
     abstract fun search(ftsQuery: String, includeHidden: Boolean): Flow<List<ProductWithCover>>
+
+    @Query("SELECT $COVER WHERE $VISIBLE AND (:categoryId IS NULL OR p.category_id = :categoryId) AND $FILTER ORDER BY $ORDER")
+    abstract fun displayProducts(categoryId: String?, filter: String, sort: String, includeHidden: Boolean): PagingSource<Int, ProductWithCover>
+
+    @Query("SELECT $COVER JOIN product_fts f ON f.rowid = p.rowid WHERE product_fts MATCH :ftsQuery AND $VISIBLE " +
+        "AND (:categoryId IS NULL OR p.category_id = :categoryId) AND $FILTER ORDER BY $ORDER")
+    abstract fun displaySearch(ftsQuery: String, categoryId: String?, filter: String, sort: String, includeHidden: Boolean): Flow<List<ProductWithCover>>
+
+    @Query("SELECT COUNT(*) FROM product p WHERE $VISIBLE AND (:categoryId IS NULL OR p.category_id = :categoryId) AND $FILTER")
+    abstract fun displayCount(categoryId: String?, filter: String, includeHidden: Boolean): Flow<Int>
+
+    @Query("SELECT p.category_id AS category_id, COUNT(*) AS count FROM product p WHERE $VISIBLE GROUP BY p.category_id")
+    abstract fun categoryCounts(includeHidden: Boolean): Flow<List<CategoryCount>>
 
     @Query("SELECT * FROM product WHERE id = :id AND deleted = 0")
     protected abstract fun liveProduct(id: String): Flow<ProductEntity?>

@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -35,10 +36,10 @@ class CatalogDaoTest {
 
     private fun prod(
         id: String, en: String, hi: String? = null, aliases: String? = null, cat: String = "c1",
-        hidden: Boolean = false, deleted: Boolean = false, featured: Boolean = false, barcode: String? = null,
+        hidden: Boolean = false, deleted: Boolean = false, featured: Boolean = false, barcode: String? = null, price: Long = 1000, mrp: Long? = null,
     ) = ProductEntity(
-        id = id, categoryId = cat, nameEn = en, nameHi = hi, searchAliases = aliases, pricePaise = 1000,
-        unit = "PIECE", packSize = null, mrpPaise = null, barcode = barcode, stockQty = null,
+        id = id, categoryId = cat, nameEn = en, nameHi = hi, searchAliases = aliases, pricePaise = price,
+        unit = "PIECE", packSize = null, mrpPaise = mrp, barcode = barcode, stockQty = null,
         isFeatured = featured, isHidden = hidden, seq = 1, deleted = deleted, updatedAt = "t",
         updatedBy = null, updatedByName = null,
     )
@@ -47,6 +48,62 @@ class CatalogDaoTest {
         id = id, productId = pid, position = pos, shaThumb = "t$id", shaMedium = "m$id", shaFull = "f$id",
         width = 1, height = 1, createdAt = created, seq = 1, deleted = deleted, updatedAt = "t", updatedBy = null,
     )
+
+    private suspend fun ids(cat: String? = null, f: ProductFilter = ProductFilter.ALL, s: ProductSort = ProductSort.RECOMMENDED) =
+        (dao.displayProducts(cat, f.name, s.name, false).load(PagingSource.LoadParams.Refresh(null, 100, false))
+            as PagingSource.LoadResult.Page).data.map { it.product.id }
+
+    private suspend fun seed(rows: List<Pair<String, Pair<Long, Long?>>>) {
+        dao.upsertCategories(listOf(cat()))
+        dao.upsertProducts(rows.map { (id, pm) -> prod(id, id, price = pm.first, mrp = pm.second) })
+    }
+
+    @Test fun filtersMatchTheWebsite(): Unit = runBlocking {
+        // a Rs5, b Rs10, c Rs50 (MRP Rs60), d Rs50.01, e Rs0 (MRP Rs5), f Rs9.99 (MRP null)
+        seed(listOf("a" to (500L to null), "b" to (1000L to null), "c" to (5000L to 6000L), "d" to (5001L to null), "e" to (0L to 500L), "f" to (999L to null)))
+        assertEquals(listOf("c"), ids(f = ProductFilter.OFFER))
+        assertEquals(setOf("a", "f"), ids(f = ProductFilter.U10).toSet())
+        assertEquals(setOf("b", "c"), ids(f = ProductFilter.R10_50).toSet())
+        assertEquals(listOf("d"), ids(f = ProductFilter.O50))
+        assertEquals(6, ids().size)
+    }
+
+    @Test fun zeroPriceIsOutOfPriceFiltersAndSortsLast(): Unit = runBlocking {
+        seed(listOf("a" to (500L to null), "e" to (0L to 500L), "d" to (5001L to null)))
+        assertEquals(listOf("a", "d", "e"), ids(s = ProductSort.PRICE_ASC))
+        assertEquals(listOf("d", "a", "e"), ids(s = ProductSort.PRICE_DESC))
+        ProductFilter.entries.filter { it != ProductFilter.ALL }.forEach { assertFalse(it.name, "e" in ids(f = it)) }
+    }
+
+    @Test fun priceTiesFallBackToName(): Unit = runBlocking {
+        dao.upsertCategories(listOf(cat()))
+        dao.upsertProducts(listOf(prod("1", "Zeta", price = 1000), prod("2", "Alpha", price = 1000)))
+        assertEquals(listOf("2", "1"), ids(s = ProductSort.PRICE_ASC))
+        assertEquals(listOf("2", "1"), ids(s = ProductSort.PRICE_DESC))
+    }
+
+    @Test fun searchHonoursCategoryAndFilter(): Unit = runBlocking {
+        dao.upsertCategories(listOf(cat("c1"), cat("c2")))
+        dao.upsertProducts(listOf(
+            prod("1", "Blue pen", cat = "c1", price = 5000, mrp = 6000),
+            prod("2", "Red pen", cat = "c1", price = 1000),
+            prod("3", "Pen stand", cat = "c2", price = 5000, mrp = 6000),
+        ))
+        val rows = dao.displaySearch(FtsQuery.from("pen")!!, "c1", "OFFER", "RECOMMENDED", false).first()
+        assertEquals(listOf("Blue pen"), rows.map { it.product.nameEn })
+    }
+
+    @Test fun countsSkipHiddenAndDeleted(): Unit = runBlocking {
+        dao.upsertCategories(listOf(cat("c1"), cat("c2", hidden = true)))
+        dao.upsertProducts(listOf(
+            prod("1", "A", price = 5000, mrp = 6000), prod("2", "B"),
+            prod("3", "C", hidden = true), prod("4", "D", deleted = true),
+            prod("5", "E", cat = "c2"),
+        ))
+        assertEquals(listOf("c1" to 2), dao.categoryCounts(false).first().map { it.categoryId to it.count })
+        assertEquals(2, dao.displayCount(null, "ALL", false).first())
+        assertEquals(1, dao.displayCount("c1", "OFFER", false).first())
+    }
 
     private suspend fun names(q: String, hidden: Boolean = false) =
         dao.search(FtsQuery.from(q)!!, hidden).first().map { it.product.id }
