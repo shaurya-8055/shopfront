@@ -35,14 +35,20 @@ func newTestServerAt(t *testing.T, now *time.Time) (*httptest.Server, *store.Sto
 
 // newTestServerMedia also returns the server's (temporary) MEDIA_DIR.
 func newTestServerMedia(t *testing.T, now *time.Time) (*httptest.Server, *store.Store, *fakeVerifier, string) {
+	return newTestServerCfg(t, now, nil)
+}
+
+// newTestServerCfg is newTestServerMedia with a hook to adjust the Config (e.g. the shop's WhatsApp number).
+func newTestServerCfg(t *testing.T, now *time.Time, mut func(*config.Config)) (*httptest.Server, *store.Store, *fakeVerifier, string) {
 	t.Helper()
 	st := store.OpenTest(t)
 	dir := t.TempDir()
 	fv := &fakeVerifier{}
-	h := New(Deps{
-		Store: st, Verifier: fv, Now: func() time.Time { return *now },
-		Config: config.Config{AdminEmail: testAdminEmail, MediaDir: dir, PublicBaseURL: "https://shop.example.com", ShopTZ: istZone(t)},
-	})
+	cfg := config.Config{AdminEmail: testAdminEmail, MediaDir: dir, PublicBaseURL: "https://shop.example.com", ShopTZ: istZone(t)}
+	if mut != nil {
+		mut(&cfg)
+	}
+	h := New(Deps{Store: st, Verifier: fv, Now: func() time.Time { return *now }, Config: cfg})
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 	return srv, st, fv, dir

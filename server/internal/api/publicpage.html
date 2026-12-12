@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="{{.L.Lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}</title>
+{{if .Canonical}}<link rel="canonical" href="{{.Canonical}}">
+{{end}}{{if .NoIndex}}<meta name="robots" content="noindex">
+{{end}}<style>
+*{box-sizing:border-box}
+body{font-family:system-ui,sans-serif;margin:0;background:#f6f7f7;color:#1c2b2a;line-height:1.4}
+.w{max-width:720px;margin:0 auto;padding:0 12px 24px}
+header{background:#0b6e69;color:#fff}
+header .w{display:flex;align-items:center;gap:8px;padding:12px}
+header h1{font-size:20px;margin:0;flex:1}
+header a{color:#fff;font-weight:600;text-decoration:none;border:1px solid #fff;border-radius:16px;padding:6px 12px;font-size:14px;white-space:nowrap}
+header a.m{background:#fff;color:#0b6e69}
+form{display:flex;gap:8px;margin:12px 0}
+input[type=search]{flex:1;min-width:0;font-size:16px;padding:10px;border:1px solid #9bb;border-radius:8px}
+button{font-size:16px;padding:10px 16px;border:0;border-radius:8px;background:#0b6e69;color:#fff}
+nav{display:flex;gap:8px;overflow-x:auto;padding:4px 0 12px}
+nav a{white-space:nowrap;text-decoration:none;color:#0b6e69;border:1px solid #0b6e69;border-radius:16px;padding:6px 14px}
+nav a.on{background:#0b6e69;color:#fff}
+.t{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.card,.row{background:#fff;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:4px}
+.row{flex-direction:row;align-items:center;gap:10px;grid-column:1/-1}
+.row .b{flex:1;min-width:0}
+.card img{width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:8px;background:#eee}
+.row img{width:56px;height:56px;object-fit:cover;border-radius:6px;background:#eee}
+.n{font-weight:600}
+.p{color:#0b6e69;font-weight:700}
+.p s{color:#777;font-weight:400;margin-left:4px}
+.pk{color:#555;font-size:13px}
+.ask{display:inline-block;margin-top:4px;color:#0b6e69;font-weight:600;font-size:14px;text-decoration:none}
+.more{display:block;text-align:center;margin:16px 0;color:#0b6e69;font-weight:700;font-size:18px}
+.none{text-align:center;padding:32px 0}
+footer{text-align:center;color:#555;font-size:14px;padding:16px 12px}
+footer a{color:#0b6e69}
+</style>
+</head>
+<body>
+<header><div class="w">
+<h1>{{.Shop}}</h1>
+{{if .MsgWA}}<a class="m" href="{{.MsgWA}}">{{.L.Message}}</a>{{end}}
+<a href="{{.SwitchHref}}">{{.L.Switch}}</a>
+</div></header>
+<main class="w">
+<form action="/" method="get">
+{{if .Cat}}<input type="hidden" name="c" value="{{.Cat}}">{{end}}{{if .Hindi}}<input type="hidden" name="lang" value="hi">{{end}}
+<input type="search" name="q" value="{{.Q}}" placeholder="{{.L.Search}}" aria-label="{{.L.Search}}">
+<button type="submit">{{.L.Go}}</button>
+</form>
+<nav>{{range .Tabs}}<a{{if .Active}} class="on"{{end}} href="{{.Href}}">{{.Label}}</a>{{end}}</nav>
+{{if .Items}}
+<div class="t">
+{{range .Items}}
+{{if .Tiles}}<div class="card">{{if .Medium}}<img src="/media/{{.Medium}}.webp" width="300" height="300" loading="lazy" alt="">{{end}}
+{{else}}<div class="row">{{if .Thumb}}<img src="/media/{{.Thumb}}.webp" width="56" height="56" loading="lazy" alt="">{{end}}<div class="b">
+{{end}}
+<div class="n">{{.Name}}</div>
+{{if .Pack}}<div class="pk">{{.Pack}}</div>{{end}}
+<div class="p">{{if .Price}}{{.Price}} {{.Suffix}}{{if .MRP}}<s>{{.MRP}}</s>{{end}}{{else}}{{$.L.AskPrice}}{{end}}</div>
+{{if .WA}}<a class="ask" href="{{.WA}}">{{$.L.Ask}}</a>{{end}}
+{{if .Tiles}}</div>{{else}}</div></div>{{end}}
+{{end}}
+</div>
+{{if .HasMore}}<a class="more" href="{{.MoreHref}}">{{.L.More}}</a>{{end}}
+{{else}}
+<div class="none">
+{{if .Q}}<p>{{.L.NoneFound}} "{{.Q}}".{{if .MsgWA}} <a href="{{.MsgWA}}">{{.L.OrAsk}}</a>{{end}}</p>{{else}}<p>{{.L.NoneYet}}</p>{{end}}
+</div>
+{{end}}
+</main>
+<footer>
+<div>{{.Shop}}</div>
+{{if .Maps}}<div><a href="{{.Maps}}">{{.L.Directions}}</a></div>{{end}}
+{{if .WhatsApp}}<div>WhatsApp: +{{.WhatsApp}}</div>{{end}}
+</footer>
+</body>
+</html>

@@ -22,6 +22,7 @@ type app struct {
 	d         Deps
 	ipLim     *limiter // unauthenticated and bad-token requests, per client IP
 	tokenLim  *limiter // authenticated requests, per token
+	publicLim *limiter // the public catalogue page, per client IP; separate so browsing never touches sign-in
 	idemLocks keyLocks
 }
 
@@ -29,7 +30,7 @@ func New(d Deps) http.Handler {
 	if d.Now == nil {
 		d.Now = time.Now
 	}
-	a := &app{d: d, ipLim: newLimiter(20, 10), tokenLim: newLimiter(120, 30)}
+	a := &app{d: d, ipLim: newLimiter(20, 10), tokenLim: newLimiter(120, 30), publicLim: newLimiter(120, 30)}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", a.healthz)
 	mux.HandleFunc("POST /api/v1/auth/google", a.ipLimit(a.googleSignIn))
@@ -63,6 +64,8 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /app", a.ipLimit(a.appPage))
 	mux.HandleFunc("GET /api/v1/changes", a.requireUserOrDevice(a.changes))
 	mux.HandleFunc("GET /media/{path...}", a.getMedia)
+	mux.HandleFunc("GET /{$}", a.publicLimit(a.publicPage))
+	mux.HandleFunc("GET /robots.txt", a.publicLimit(a.robots))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "Not found.", nil)
 	})
