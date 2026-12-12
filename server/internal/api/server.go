@@ -63,6 +63,7 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /api/v1/app/latest", a.ipLimit(a.latestRelease))
 	mux.HandleFunc("GET /app", a.ipLimit(a.appPage))
 	mux.HandleFunc("GET /api/v1/changes", a.requireUserOrDevice(a.changes))
+	mux.HandleFunc("GET /assets/{name}", a.getAsset)
 	mux.HandleFunc("GET /media/{path...}", a.getMedia)
 	mux.HandleFunc("GET /{$}", a.publicLimit(a.publicPage))
 	mux.HandleFunc("GET /robots.txt", a.publicLimit(a.robots))
