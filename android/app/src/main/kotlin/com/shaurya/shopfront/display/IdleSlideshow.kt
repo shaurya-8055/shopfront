@@ -1,7 +1,14 @@
 package com.shaurya.shopfront.display
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import com.shaurya.shopfront.ui.kit.BrandHeader
+import com.shaurya.shopfront.ui.theme.Brand
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,25 +46,34 @@ fun IdleSlideshow(items: List<ProductWithCover>, hindi: Boolean, modifier: Modif
             index = (index + 1) % items.size
         }
     }
-    Surface(modifier.fillMaxSize().testTag("slideshow")) {
+    Surface(modifier.fillMaxSize().testTag("slideshow"), color = Color.White) {
+      Column(Modifier.fillMaxSize()) {
+        BrandHeader()
         if (items.isEmpty()) {
             Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.display_slideshow_empty), style = MaterialTheme.typography.headlineMedium)
             }
-            return@Surface
-        }
-        Crossfade(items[index.coerceIn(items.indices)], label = "slide") { item ->
+        } else Crossfade(items[index.coerceIn(items.indices)], Modifier.weight(1f), label = "slide") { item ->
             Column(
-                Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp),
+                Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                ProductImage(item.coverMedium, item.product.title(hindi), Modifier.weight(1f).fillMaxWidth())
-                Text(item.product.title(hindi), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-                Text(Money.format(item.product.pricePaise, item.product.unitOf(), hindi), style = MaterialTheme.typography.headlineMedium)
-                Text(stringResource(R.string.display_slideshow_touch), style = MaterialTheme.typography.bodyLarge)
+                Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brand.Ice)) {
+                    ProductImage(item.coverMedium, item.product.title(hindi), Modifier.fillMaxSize())
+                }
+                Text(item.product.title(hindi), color = Brand.Ink, fontWeight = FontWeight.W800, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+                Text(Money.format(item.product.pricePaise, item.product.unitOf(), hindi), color = Brand.Blue, fontWeight = FontWeight.W800, style = MaterialTheme.typography.headlineMedium)
+                Text(
+                    stringResource(R.string.display_slideshow_touch),
+                    Modifier.background(Brand.Blue, RoundedCornerShape(50)).padding(horizontal = 24.dp, vertical = 10.dp),
+                    color = Color.White,
+                    fontWeight = FontWeight.W700,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
             }
         }
+      }
     }
 }
 

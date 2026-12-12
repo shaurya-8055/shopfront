@@ -1,6 +1,13 @@
 package com.shaurya.shopfront.display
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import com.shaurya.shopfront.ui.kit.BrandHeader
+import com.shaurya.shopfront.ui.theme.Brand
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,8 +45,10 @@ fun PairScreen(
     val stage by vm.stage.collectAsStateWithLifecycle()
     LaunchedEffect(stage) { if (stage == PairStage.Done) onPaired() }
     Surface(Modifier.fillMaxSize()) {
+      Column(Modifier.fillMaxSize()) {
+        BrandHeader()
         Column(Modifier.safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.pair_title), style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.pair_title), color = Brand.Ink, fontWeight = FontWeight.W800, style = MaterialTheme.typography.headlineMedium)
             val (msg, isError) = when (stage) {
                 PairStage.Scanning -> R.string.pair_hint to false
                 PairStage.Working, PairStage.Done -> R.string.pair_working to false
@@ -48,13 +57,17 @@ fun PairScreen(
                 PairStage.Lost -> R.string.pair_lost to true
                 PairStage.Busy -> R.string.pair_busy to true
             }
-            Text(
-                stringResource(msg),
-                color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.titleMedium,
-            )
-            BarcodeScanView(onCode = vm::onCode, modifier = Modifier.weight(1f).fillMaxWidth(), formats = QR_ONLY)
-            OutlinedButton(onCancel, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.pair_cancel)) }
+            Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = Color.White, border = BorderStroke(1.dp, Brand.Line)) {
+                Text(
+                    stringResource(msg),
+                    Modifier.padding(16.dp),
+                    color = if (isError) MaterialTheme.colorScheme.error else Brand.Ink,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            BarcodeScanView(onCode = vm::onCode, modifier = Modifier.weight(1f).fillMaxWidth().clip(MaterialTheme.shapes.medium), formats = QR_ONLY)
+            OutlinedButton(onCancel, Modifier.heightIn(min = 56.dp), border = BorderStroke(1.5.dp, Brand.Blue)) { Text(stringResource(R.string.pair_cancel)) }
         }
+      }
     }
 }

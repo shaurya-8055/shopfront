@@ -6,7 +6,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import com.shaurya.shopfront.ui.kit.BrandHeader
+import com.shaurya.shopfront.ui.theme.Brand
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -64,11 +70,18 @@ fun ScanScreen(lookup: suspend (String) -> String?, onFound: (String) -> Unit, o
                 },
                 front = true,
             )
-            Text(
-                stringResource(if (!granted && asked) R.string.scan_no_camera else if (unknown) R.string.scan_unknown else R.string.scan_title),
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.align(Alignment.TopCenter).padding(24.dp),
-            )
+            Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
+                BrandHeader()
+                Surface(Modifier.padding(24.dp), shape = MaterialTheme.shapes.medium, color = Color.White, border = BorderStroke(1.dp, Brand.Line)) {
+                    Text(
+                        stringResource(if (!granted && asked) R.string.scan_no_camera else if (unknown) R.string.scan_unknown else R.string.scan_title),
+                        Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                        color = Brand.Ink,
+                        fontWeight = FontWeight.W800,
+                        style = MaterialTheme.typography.headlineMedium,
+                    )
+                }
+            }
             Button(onClose, Modifier.align(Alignment.BottomCenter).padding(24.dp).heightIn(min = 56.dp)) {
                 Text(stringResource(R.string.scan_close))
             }

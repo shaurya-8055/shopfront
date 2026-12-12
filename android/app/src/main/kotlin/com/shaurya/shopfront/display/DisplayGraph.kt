@@ -2,10 +2,12 @@ package com.shaurya.shopfront.display
 
 import android.os.SystemClock
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -24,6 +26,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import com.shaurya.shopfront.ui.kit.BrandHeader
+import com.shaurya.shopfront.ui.theme.Brand
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.semantics
@@ -94,10 +99,17 @@ fun DisplayGraph(sync: DisplaySyncViewModel = hiltViewModel(), vm: DisplayViewMo
 @Composable
 private fun StatusScreen(content: @Composable () -> Unit) {
     Surface(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.safeDrawingPadding().padding(32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) { content() }
+        Column(Modifier.fillMaxSize()) {
+            BrandHeader()
+            Box(Modifier.weight(1f).fillMaxWidth().safeDrawingPadding().padding(32.dp), contentAlignment = Alignment.Center) {
+                Surface(shape = MaterialTheme.shapes.medium, color = Color.White, border = BorderStroke(1.dp, Brand.Line)) {
+                    Column(
+                        Modifier.padding(32.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) { content() }
+                }
+            }
+        }
     }
 }

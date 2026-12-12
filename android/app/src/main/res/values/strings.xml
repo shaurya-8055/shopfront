@@ -225,6 +225,7 @@
     <string name="display_ask_counter" translatable="false">Ask at the counter / काउंटर पर पूछें</string>
     <string name="display_mrp">MRP %1$s</string>
     <string name="display_no_results">Nothing found</string>
+    <string name="display_add_to_list">Add to list</string>
     <string name="display_back">Back</string>
     <string name="display_photo_count">Photo %1$d of %2$d</string>
     <string name="display_slideshow_empty">Touch the screen to browse</string>

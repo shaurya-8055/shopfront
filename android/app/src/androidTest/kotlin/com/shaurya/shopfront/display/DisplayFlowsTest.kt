@@ -300,4 +300,11 @@ class DisplayFlowsTest {
         waitForItem("Blue pen") // grid shows All again
         rule.onAllNodesWithTag("row").assertCountEquals(0)
     }
+
+    @Test fun detailAddsToTheList(): Unit = runBlocking {
+        seed(); show(); openNotebook()
+        rule.onNodeWithText(str(R.string.display_add_to_list)).performClick()
+        rule.onNodeWithText(str(R.string.display_back)).performClick()
+        waitForTag("counter-bar")
+    }
 }

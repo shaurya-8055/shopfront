@@ -1,5 +1,26 @@
 package com.shaurya.shopfront.display
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.shaurya.shopfront.ui.kit.Tag
+import com.shaurya.shopfront.ui.theme.Brand
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,35 +58,65 @@ import com.shaurya.shopfront.data.db.ProductWithPhotos
 import com.shaurya.shopfront.owner.catalog.unitOf
 
 @Composable
-fun DetailScreen(item: ProductWithPhotos, hindi: Boolean, onBack: () -> Unit) {
+fun DetailScreen(
+    item: ProductWithPhotos,
+    hindi: Boolean,
+    onBack: () -> Unit,
+    qty: Int = 0,
+    onAdd: () -> Unit = {},
+    onSetQty: (Int) -> Unit = {},
+) {
     val p = item.product
     val pager = rememberPagerState(pageCount = { item.photos.size })
-    Surface(Modifier.fillMaxSize().testTag("detail")) {
+    Surface(Modifier.fillMaxSize().testTag("detail"), color = Color.White) {
         Row(Modifier.safeDrawingPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             Column(Modifier.weight(1.3f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (item.photos.isEmpty()) {
-                    ProductImage(null, null, Modifier.weight(1f).fillMaxSize())
-                } else {
-                    HorizontalPager(pager, Modifier.weight(1f)) { page -> ZoomableImage(item.photos[page], p.title(hindi)) }
-                    if (item.photos.size > 1) {
-                        Text(stringResource(R.string.display_photo_count, pager.currentPage + 1, item.photos.size))
+                Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brand.Ice)) {
+                    if (item.photos.isEmpty()) {
+                        ProductImage(null, null, Modifier.fillMaxSize())
+                    } else {
+                        HorizontalPager(pager, Modifier.fillMaxSize()) { page -> ZoomableImage(item.photos[page], p.title(hindi)) }
                     }
+                }
+                if (item.photos.size > 1) {
+                    Text(stringResource(R.string.display_photo_count, pager.currentPage + 1, item.photos.size), color = Brand.Muted)
                 }
             }
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onBack, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.display_back)) }
-                Text(p.title(hindi), style = MaterialTheme.typography.headlineMedium)
-                Text(Money.format(p.pricePaise, p.unitOf(), hindi), style = MaterialTheme.typography.headlineMedium)
+                OutlinedButton(onBack, Modifier.heightIn(min = 56.dp), border = BorderStroke(1.5.dp, Brand.Blue)) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, null, Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.display_back))
+                }
+                Text(p.title(hindi), color = Brand.Ink, fontWeight = FontWeight.W800, style = MaterialTheme.typography.headlineMedium)
+                Text(Money.format(p.pricePaise, p.unitOf(), hindi), color = Brand.Blue, fontWeight = FontWeight.W800, style = MaterialTheme.typography.headlineMedium)
                 if (Money.showMrp(p.pricePaise, p.mrpPaise)) {
                     Text(
                         stringResource(R.string.display_mrp, Money.format(p.mrpPaise!!, p.unitOf(), hindi)),
+                        color = Brand.Muted,
                         textDecoration = TextDecoration.LineThrough,
                         style = MaterialTheme.typography.titleMedium,
                     )
                 }
-                p.packSize?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+                val off = Money.offPercent(p.pricePaise, p.mrpPaise)
+                if (off > 0) Tag(stringResource(R.string.display_off, off))
+                p.packSize?.let { Text(it, color = Brand.Muted, style = MaterialTheme.typography.titleMedium) }
                 Box(Modifier.weight(1f))
-                Text(stringResource(R.string.display_ask_counter), style = MaterialTheme.typography.titleMedium)
+                if (qty == 0) {
+                    Button(onAdd, Modifier.fillMaxWidth().height(64.dp), shape = ChipShape) {
+                        Icon(Icons.Default.ShoppingCart, null)
+                        Spacer(Modifier.width(10.dp))
+                        Text(stringResource(R.string.display_add_to_list), fontWeight = FontWeight.W800, fontSize = 20.sp)
+                    }
+                } else {
+                    Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) { Stepper(qty, onSetQty) }
+                }
+                Text(
+                    stringResource(R.string.display_ask_counter),
+                    Modifier.fillMaxWidth().background(Brand.Ice, MaterialTheme.shapes.medium).padding(16.dp),
+                    color = Brand.Ink,
+                    style = MaterialTheme.typography.titleMedium,
+                )
             }
         }
     }

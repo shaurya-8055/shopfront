@@ -96,7 +96,7 @@ fun DisplayNav(
         openId?.let { id ->
             val loaded by remember(id) { vm.product(id).map { Loaded(it) } }.collectAsState(null)
             val l = loaded
-            if (l?.item != null) DetailScreen(l.item, hindi) { openId = null }
+            if (l?.item != null) DetailScreen(l.item, hindi, { openId = null }, qty[id] ?: 0, { vm.counter.add(l.item.product) }, { vm.counter.setQty(id, it) })
             else if (l != null) LaunchedEffect(l) { openId = null } // deleted by a sync meanwhile
         }
         if (scanning) {

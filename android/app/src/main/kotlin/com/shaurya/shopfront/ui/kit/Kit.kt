@@ -2,9 +2,17 @@ package com.shaurya.shopfront.ui.kit
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -102,4 +110,19 @@ fun GradientTopBar(
             actionIconContentColor = Color.White,
         ),
     )
+}
+
+/** Slim gradient strip with the shop mark and name, for the full-screen tablet screens. Takes the top and side insets itself. */
+@Composable
+fun BrandHeader(modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().brandGradient()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BrandMark(32.dp)
+        BrandTitle(compact = true)
+    }
 }
