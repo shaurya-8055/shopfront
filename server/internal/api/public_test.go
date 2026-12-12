@@ -1,10 +1,12 @@
 package api
 
 import (
+	"encoding/json"
 	"html"
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -103,8 +105,215 @@ func TestPublic_EscapesNames(t *testing.T) {
 	c := pubCategory(t, st, "C", "PRICE_LIST", false)
 	pubProduct(t, st, c.ID, "<script>alert(1)</script>", nil)
 	_, _, body := pubGet(t, srv, "/")
-	if !strings.Contains(body, "&lt;script&gt;") || strings.Contains(body, "<script>") {
+	if !strings.Contains(body, "&lt;script&gt;alert(1)&lt;/script&gt;") || strings.Contains(body, "<script>alert(1)") {
 		t.Fatal("name not escaped")
+	}
+}
+
+func waCfg(c *config.Config) { c.ShopWhatsApp = "918318992679" }
+
+func TestPublic_HomeSections(t *testing.T) {
+	srv, st := newPublicServer(t, waCfg)
+	c1 := pubCategory(t, st, "Pens and Pencils", "TILES", false)
+	c2 := pubCategory(t, st, "Gifts", "TILES", false)
+	pubCategory(t, st, "Secret", "TILES", true)
+	pubProduct(t, st, c1.ID, "Pen", nil)
+	pubProduct(t, st, c2.ID, "Mug", nil)
+	_, _, body := pubGet(t, srv, "/")
+	if !strings.Contains(body, `class="slides"`) || strings.Count(body, `class="slide"`) != 3 {
+		t.Fatalf("slides: %d", strings.Count(body, `class="slide"`))
+	}
+	if n := strings.Count(body, `class="tile"`); n != 4 { // All + 2 visible + Offers
+		t.Fatalf("tiles = %d", n)
+	}
+	if strings.Contains(body, "Trending this week") {
+		t.Fatal("Trending without a featured product")
+	}
+	pubProduct(t, st, c1.ID, "Star pen", func(p *store.Product) { p.IsFeatured = true })
+	_, _, body = pubGet(t, srv, "/")
+	if !strings.Contains(body, "Trending this week") || !strings.Contains(body, `class="strip"`) {
+		t.Fatal("Trending or strip missing on Home")
+	}
+	_, _, body = pubGet(t, srv, "/?c="+c1.ID)
+	for _, bad := range []string{`class="slides"`, `class="strip"`, "Trending this week", `class="tile"`} {
+		if strings.Contains(body, bad) {
+			t.Errorf("category page has %s", bad)
+		}
+	}
+	if !strings.Contains(body, `class="hero"`) || !strings.Contains(body, "2 items") {
+		t.Error("category hero with count missing")
+	}
+}
+
+func TestPublic_FilterAndSortParams(t *testing.T) {
+	srv, st := newPublicServer(t, nil)
+	c := pubCategory(t, st, "C", "TILES", false)
+	for name, price := range map[string]int64{"Niner": 900, "Fiver": 500, "Eighter": 800, "Twenty": 2000, "Freebie": 0} {
+		pubProduct(t, st, c.ID, name, func(p *store.Product) { p.PricePaise = price })
+	}
+	_, _, body := pubGet(t, srv, "/?f=u10&sort=price_asc")
+	a, b, d := strings.Index(body, "Fiver"), strings.Index(body, "Eighter"), strings.Index(body, "Niner")
+	if a < 0 || !(a < b && b < d) || strings.Contains(body, "Twenty") || strings.Contains(body, "Freebie") {
+		t.Fatalf("order %d %d %d", a, b, d)
+	}
+	if !strings.Contains(body, `name="robots" content="noindex"`) || strings.Contains(body, `rel="canonical"`) {
+		t.Fatal("filtered page must be noindex without canonical")
+	}
+	_, _, body = pubGet(t, srv, "/?c="+c.ID+"&q=er&lang=hi")
+	if !strings.Contains(html.UnescapeString(body), `href="/?c=`+c.ID+`&f=offer&lang=hi&q=er"`) {
+		t.Fatal("chip link loses c/q/lang")
+	}
+	_, _, body = pubGet(t, srv, "/?f=junk&sort=junk")
+	if !strings.Contains(body, `class="slides"`) || strings.Contains(body, "noindex") {
+		t.Fatal("junk f/sort must render as Home")
+	}
+}
+
+func TestPublic_CardDataAttributes(t *testing.T) {
+	srv, st := newPublicServer(t, waCfg)
+	c := pubCategory(t, st, "C", "TILES", false)
+	p := pubProduct(t, st, c.ID, "Chart", func(p *store.Product) { p.Unit = "SHEET" })
+	_, _, body := pubGet(t, srv, "/")
+	for _, w := range []string{`data-id="` + p.ID + `"`, `data-name="Chart"`, `data-price="7000"`, `data-unit="per sheet"`, `data-thumb=""`,
+		`<span class="cartslot"></span>`, `class="ask"`} {
+		if !strings.Contains(body, w) {
+			t.Errorf("missing %s", w)
+		}
+	}
+}
+
+func TestPublic_ZeroPriceNoCart(t *testing.T) {
+	srv, st := newPublicServer(t, waCfg)
+	c := pubCategory(t, st, "C", "TILES", false)
+	pubProduct(t, st, c.ID, "Free", func(p *store.Product) { p.PricePaise = 0 })
+	_, _, body := pubGet(t, srv, "/")
+	if !strings.Contains(body, "Ask for price") || !strings.Contains(body, `class="ask"`) {
+		t.Fatal("ask fallback missing")
+	}
+	if strings.Contains(body, "data-price") || strings.Contains(body, "cartslot") {
+		t.Fatal("price 0 must not be orderable")
+	}
+}
+
+func TestPublic_NoWhatsAppHidesOrdering(t *testing.T) {
+	srv, st := newPublicServer(t, nil)
+	c := pubCategory(t, st, "C", "TILES", false)
+	pubProduct(t, st, c.ID, "Pen", nil)
+	_, _, body := pubGet(t, srv, "/")
+	if !strings.Contains(body, `data-wa=""`) || strings.Count(body, `class="slide"`) != 1 {
+		t.Fatal("data-wa or slides")
+	}
+	for _, bad := range []string{"cartslot", `class="ask"`, "wa.me", `class="strip"`, `href="#orders"`} {
+		if strings.Contains(body, bad) {
+			t.Errorf("has %s", bad)
+		}
+	}
+}
+
+func TestPublic_OffBadge(t *testing.T) {
+	srv, st := newPublicServer(t, nil)
+	c := pubCategory(t, st, "C", "TILES", false)
+	mrp, same := int64(7500), int64(7000)
+	pubProduct(t, st, c.ID, "Deal", func(p *store.Product) { p.MrpPaise = &mrp })
+	pubProduct(t, st, c.ID, "Flat", func(p *store.Product) { p.MrpPaise = &same })
+	_, _, body := pubGet(t, srv, "/")
+	if strings.Count(body, "% OFF") != 1 || !strings.Contains(body, "6% OFF") {
+		t.Fatal("en badge")
+	}
+	if _, _, body = pubGet(t, srv, "/?lang=hi"); !strings.Contains(body, "6% छूट") {
+		t.Fatal("hi badge")
+	}
+}
+
+func TestPublic_AssetsResolve(t *testing.T) {
+	srv, st := newPublicServer(t, waCfg)
+	for _, n := range []string{"Pens", "Notebooks", "Books", "Office", "Gifts", "Art", "Misc"} {
+		c := pubCategory(t, st, n, "TILES", false)
+		pubProduct(t, st, c.ID, n+" item", func(p *store.Product) { p.IsFeatured = true })
+	}
+	_, _, body := pubGet(t, srv, "/")
+	urls := regexp.MustCompile(`/assets/[^"'()\s]+`).FindAllString(body, -1)
+	if len(urls) < 10 {
+		t.Fatalf("only %d asset URLs", len(urls))
+	}
+	for _, u := range urls {
+		u = html.UnescapeString(u)
+		if strings.HasPrefix(u, "/assets/app.mjs") { // TODO(task5): Task 5 adds app.mjs and removes this exception
+			continue
+		}
+		if code, _, _ := pubGet(t, srv, u); code != 200 {
+			t.Errorf("%s = %d", u, code)
+		}
+	}
+	if !strings.Contains(body, `<script type="module" src="/assets/app.mjs`) {
+		t.Error("module script tag missing")
+	}
+}
+
+func i18nOf(t *testing.T, body string) map[string]string {
+	t.Helper()
+	const open = `<script type="application/json" id="i18n">`
+	i := strings.Index(body, open)
+	if i < 0 {
+		t.Fatal("no #i18n")
+	}
+	rest := body[i+len(open):]
+	var m map[string]string
+	if err := json.Unmarshal([]byte(rest[:strings.Index(rest, "</script>")]), &m); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+func TestPublic_I18nJSON(t *testing.T) {
+	srv, _ := newPublicServer(t, waCfg)
+	_, _, body := pubGet(t, srv, "/")
+	m := i18nOf(t, body)
+	for _, k := range []string{"cart", "send", "pickup", "delivery", "wa", "maps", "switchHref"} {
+		if _, ok := m[k]; !ok {
+			t.Errorf("missing key %s", k)
+		}
+	}
+	if m["wa"] != "918318992679" || m["switchHref"] != "/?lang=hi" {
+		t.Errorf("wa %q switchHref %q", m["wa"], m["switchHref"])
+	}
+	if _, _, body = pubGet(t, srv, "/?lang=hi"); i18nOf(t, body)["cart"] != "आपका कार्ट" {
+		t.Error("hindi cart label")
+	}
+}
+
+func TestCategoryIcon(t *testing.T) {
+	for in, want := range map[string]string{
+		"Pens and Pencils": "pencil", "Notebooks and Registers": "notebook", "Books": "books",
+		"Office and School Supplies": "paperclip", "Gifts": "gift", "Art & Craft": "palette",
+		"Chart Paper": "memo", "Open shelf": "memo",
+	} {
+		if got := categoryIcon(in); got != want {
+			t.Errorf("categoryIcon(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestUnitPerAndOffPercent(t *testing.T) {
+	for _, c := range []struct {
+		unit string
+		hi   bool
+		want string
+	}{{"SHEET", false, "per sheet"}, {"SHEET", true, "प्रति शीट"}, {"METRE", false, "per metre"}, {"PACK", true, "प्रति पैक"},
+		{"DOZEN", false, "per dozen"}, {"KG", true, "प्रति किलो"}, {"PIECE", false, ""}, {"", true, ""}} {
+		if got := unitPer(c.unit, c.hi); got != c.want {
+			t.Errorf("unitPer(%s,%v) = %q", c.unit, c.hi, got)
+		}
+	}
+	m := func(v int64) *int64 { return &v }
+	for _, c := range []struct {
+		price int64
+		mrp   *int64
+		want  int
+	}{{7000, m(7500), 6}, {7000, nil, 0}, {7000, m(7000), 0}, {7000, m(6000), 0}, {0, m(7500), 0}, {5000, m(10000), 50}} {
+		if got := offPercent(c.price, c.mrp); got != c.want {
+			t.Errorf("offPercent(%d,%v) = %d, want %d", c.price, c.mrp, got, c.want)
+		}
 	}
 }
 
