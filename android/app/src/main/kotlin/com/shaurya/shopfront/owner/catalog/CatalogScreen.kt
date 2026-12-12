@@ -20,14 +20,25 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import com.shaurya.shopfront.ui.kit.GradientTopBar
+import com.shaurya.shopfront.ui.kit.PricePill
+import com.shaurya.shopfront.ui.kit.Tag
+import com.shaurya.shopfront.ui.kit.categoryIcon
+import com.shaurya.shopfront.ui.theme.Brand
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -87,10 +98,10 @@ fun CatalogScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.owner_catalog_title)) },
+            GradientTopBar(
+                title = stringResource(R.string.owner_catalog_title),
                 actions = {
-                    if (onAdmin != null) TextButton(onClick = onAdmin) { Text(stringResource(R.string.admin_entry)) }
+                    if (onAdmin != null) TextButton(onClick = onAdmin, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text(stringResource(R.string.admin_entry)) }
                     if (badge > 0) {
                         val desc = stringResource(R.string.owner_attention_badge_desc, badge)
                         Box(
@@ -98,7 +109,7 @@ fun CatalogScreen(
                                 .semantics { contentDescription = desc },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Box(Modifier.size(28.dp).clip(CircleShape).background(Color(0xFFD32F2F)), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(28.dp).clip(CircleShape).background(Brand.Coral), contentAlignment = Alignment.Center) {
                                 Text(badge.toString(), color = Color.White, style = MaterialTheme.typography.labelLarge)
                             }
                         }
@@ -107,13 +118,15 @@ fun CatalogScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = onAdd) { Text(stringResource(R.string.owner_add_product)) }
+            ExtendedFloatingActionButton(onClick = onAdd, containerColor = Brand.Blue, contentColor = Color.White) { Text(stringResource(R.string.owner_add_product)) }
         },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
             OutlinedTextField(
                 query, { vm.query.value = it }, singleLine = true,
                 label = { Text(stringResource(R.string.owner_search)) },
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.White, unfocusedContainerColor = Color.White, unfocusedBorderColor = Brand.Line),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
             )
             LazyRow(Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) {
@@ -124,11 +137,10 @@ fun CatalogScreen(
                 item { OutlinedButton(onClick = { onCategory(null) }) { Text(stringResource(R.string.owner_new_category)) } }
                 if (selected != null) item { OutlinedButton(onClick = { onCategory(selected) }) { Text(stringResource(R.string.owner_edit_category)) } }
             }
-            LazyColumn(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(items.itemCount, key = items.itemKey { it.product.id }) { i ->
                     items[i]?.let { row ->
                         ProductRow(row, names[row.product.categoryId], isHindi()) { pricing = row.product }
-                        HorizontalDivider()
                     }
                 }
             }
@@ -151,20 +163,23 @@ private fun ProductRow(row: ProductWithCover, category: String?, hindi: Boolean,
     val p = row.product
     val context = LocalContext.current
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable(onClick = onClick).padding(12.dp),
+        Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(18.dp)).background(Color.White)
+            .border(1.dp, Brand.Line, RoundedCornerShape(18.dp)).clickable(onClick = onClick).padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(56.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant)) {
-            row.coverThumb?.let { AsyncImage(photoModel(context, it), contentDescription = null, modifier = Modifier.fillMaxSize()) }
+        Box(Modifier.size(56.dp).clip(RoundedCornerShape(13.dp)).background(Brand.Ice), contentAlignment = Alignment.Center) {
+            if (row.coverThumb != null) AsyncImage(photoModel(context, row.coverThumb), contentDescription = null, modifier = Modifier.fillMaxSize())
+            else Image(painterResource(categoryIcon(category ?: "")), contentDescription = null, modifier = Modifier.size(36.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(p.nameEn, style = MaterialTheme.typography.titleMedium)
-            Text(listOfNotNull(category, if (p.isHidden) stringResource(R.string.owner_hidden) else null).joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+            Text(p.nameEn, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.W700)
+            category?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Brand.Muted) }
+            if (p.isHidden) Tag(stringResource(R.string.owner_hidden))
             p.updatedByName?.let {
-                Text(stringResource(R.string.owner_changed_by, it, formatWhen(p.updatedAt)), style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.owner_changed_by, it, formatWhen(p.updatedAt)), style = MaterialTheme.typography.labelMedium, color = Brand.Muted)
             }
         }
-        Text(Money.format(p.pricePaise, p.unitOf(), hindi), style = MaterialTheme.typography.titleMedium)
+        PricePill(Money.format(p.pricePaise, p.unitOf(), hindi))
     }
 }
 
@@ -174,7 +189,7 @@ private fun ProductRow(row: ProductWithCover, category: String?, hindi: Boolean,
 fun PriceSheet(product: ProductEntity, onSave: (Long) -> Unit, onFullEdit: () -> Unit, onHistory: () -> Unit, onDismiss: () -> Unit) {
     var text by remember { mutableStateOf(Money.plain(product.pricePaise)) }
     val paise = Money.parse(text)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), containerColor = Color.White, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(product.nameEn, style = MaterialTheme.typography.titleMedium)
             OutlinedTextField(

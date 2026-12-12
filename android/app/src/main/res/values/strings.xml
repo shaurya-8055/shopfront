@@ -95,6 +95,10 @@
     <string name="owner_featured">Featured on the display</string>
     <string name="owner_hide">Hidden from the shop display</string>
     <string name="owner_photos_count">%1$d of 4 photos</string>
+    <string name="owner_card_details">Details</string>
+    <string name="owner_card_price">Price</string>
+    <string name="owner_card_display">Display</string>
+    <string name="owner_card_photos">Photos</string>
     <string name="owner_add_photos">Add photos</string>
     <string name="owner_photo_remove">Remove</string>
     <string name="owner_photo_remove_q">Remove this photo?</string>

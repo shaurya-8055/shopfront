@@ -1,6 +1,22 @@
 package com.shaurya.shopfront.owner.edit
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import com.shaurya.shopfront.ui.kit.GradientTopBar
+import com.shaurya.shopfront.ui.theme.Brand
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +39,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -84,66 +100,92 @@ fun ProductEditScreen(vm: ProductEditViewModel, productId: String?, onClose: () 
     val f = vm.form
     val categories by vm.categories.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(if (vm.isNew) R.string.owner_edit_title_new else R.string.owner_edit_title), style = MaterialTheme.typography.headlineMedium)
-            Field(f.name, R.string.owner_name) { v -> vm.edit { it.copy(name = v) } }
-            Field(f.nameHi, R.string.owner_name_hi) { v -> vm.edit { it.copy(nameHi = v) } }
-            Text(stringResource(R.string.owner_category), style = MaterialTheme.typography.labelLarge)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
-                items(categories, key = { it.id }) { c ->
-                    FilterChip(selected = f.categoryId == c.id, onClick = { vm.edit { it.copy(categoryId = c.id) } }, label = { Text(c.nameEn) })
-                }
-            }
-            val priceBad = f.price.isNotBlank() && Money.parse(f.price) == null
-            Field(f.price, R.string.owner_price, KeyboardType.Decimal, if (priceBad) R.string.price_invalid else null) { v -> vm.edit { it.copy(price = v) } }
-            Text(stringResource(R.string.owner_unit), style = MaterialTheme.typography.labelLarge)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(SaleUnit.entries) { u ->
-                    FilterChip(selected = f.unit == u, onClick = { vm.edit { it.copy(unit = u) } }, label = { Text(stringResource(unitLabel(u))) })
-                }
-            }
-            val mrpBad = f.mrp.isNotBlank() && Money.parse(f.mrp) == null
-            Field(f.mrp, R.string.owner_mrp, KeyboardType.Decimal, if (mrpBad) R.string.price_invalid else null) { v -> vm.edit { it.copy(mrp = v) } }
-            Field(f.packSize, R.string.owner_pack_size) { v -> vm.edit { it.copy(packSize = v) } }
-            Field(f.stock, R.string.owner_stock, KeyboardType.Number) { v -> vm.edit { it.copy(stock = v) } }
-            Field(f.aliases, R.string.owner_aliases) { v -> vm.edit { it.copy(aliases = v) } }
-            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.weight(1f)) {
-                    Field(f.barcode, R.string.owner_barcode, error = if (vm.barcodeOk) null else R.string.owner_barcode_invalid) { v -> vm.edit { it.copy(barcode = v) } }
-                }
-                OutlinedButton(onClick = { scanning = true }, modifier = Modifier.padding(top = 8.dp).heightIn(min = 56.dp)) { Text(stringResource(R.string.owner_scan)) }
-            }
-            ToggleRow(R.string.owner_featured, f.featured) { v -> vm.edit { it.copy(featured = v) } }
-            ToggleRow(R.string.owner_hide, f.hidden) { v -> vm.edit { it.copy(hidden = v) } }
-
-            val have = if (vm.isNew) vm.pendingShots else vm.photos.size
-            Text(stringResource(R.string.owner_photos_count, have), style = MaterialTheme.typography.labelLarge)
-            if (vm.photos.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(vm.photos, key = { it.id }) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        AsyncImage(photoModel(context, it.shaThumb), null, Modifier.size(72.dp))
-                        TextButton(onClick = { removing = it.id }) { Text(stringResource(R.string.owner_photo_remove)) }
-                    }
-                }
-            }
-            removing?.let { id ->
-                AlertDialog(
-                    onDismissRequest = { removing = null },
-                    title = { Text(stringResource(R.string.owner_photo_remove_q)) },
-                    confirmButton = { Button(onClick = { vm.removePhoto(id); removing = null }) { Text(stringResource(R.string.owner_photo_remove)) } },
-                    dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.owner_cancel)) } },
-                )
-            }
-            vm.error?.let { Text(stringResource(R.string.owner_photo_error), color = MaterialTheme.colorScheme.error) }
-            OutlinedButton(onClick = { capturing = true }, enabled = vm.photoRoom > 0, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                Text(stringResource(R.string.owner_add_photos))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+    Scaffold(
+        topBar = { GradientTopBar(stringResource(if (vm.isNew) R.string.owner_edit_title_new else R.string.owner_edit_title)) },
+        bottomBar = {
+            Row(
+                Modifier.fillMaxWidth().background(Color.White).drawBehind { drawLine(Brand.Line, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(stringResource(R.string.owner_cancel)) }
                 Button(onClick = vm::save, enabled = vm.canSave, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(stringResource(R.string.owner_save)) }
             }
+        },
+    ) { pad ->
+        Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            EditCard(R.string.owner_card_details) {
+                Field(f.name, R.string.owner_name) { v -> vm.edit { it.copy(name = v) } }
+                Field(f.nameHi, R.string.owner_name_hi) { v -> vm.edit { it.copy(nameHi = v) } }
+                Text(stringResource(R.string.owner_category), style = MaterialTheme.typography.labelLarge)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
+                    items(categories, key = { it.id }) { c ->
+                        FilterChip(selected = f.categoryId == c.id, onClick = { vm.edit { it.copy(categoryId = c.id) } }, label = { Text(c.nameEn) })
+                    }
+                }
+            }
+            EditCard(R.string.owner_card_price) {
+                val priceBad = f.price.isNotBlank() && Money.parse(f.price) == null
+                Field(f.price, R.string.owner_price, KeyboardType.Decimal, if (priceBad) R.string.price_invalid else null) { v -> vm.edit { it.copy(price = v) } }
+                Text(stringResource(R.string.owner_unit), style = MaterialTheme.typography.labelLarge)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(SaleUnit.entries) { u ->
+                        FilterChip(selected = f.unit == u, onClick = { vm.edit { it.copy(unit = u) } }, label = { Text(stringResource(unitLabel(u))) })
+                    }
+                }
+                val mrpBad = f.mrp.isNotBlank() && Money.parse(f.mrp) == null
+                Field(f.mrp, R.string.owner_mrp, KeyboardType.Decimal, if (mrpBad) R.string.price_invalid else null) { v -> vm.edit { it.copy(mrp = v) } }
+                Field(f.packSize, R.string.owner_pack_size) { v -> vm.edit { it.copy(packSize = v) } }
+                Field(f.stock, R.string.owner_stock, KeyboardType.Number) { v -> vm.edit { it.copy(stock = v) } }
+            }
+            EditCard(R.string.owner_card_display) {
+                Field(f.aliases, R.string.owner_aliases) { v -> vm.edit { it.copy(aliases = v) } }
+                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f)) {
+                        Field(f.barcode, R.string.owner_barcode, error = if (vm.barcodeOk) null else R.string.owner_barcode_invalid) { v -> vm.edit { it.copy(barcode = v) } }
+                    }
+                    OutlinedButton(onClick = { scanning = true }, modifier = Modifier.padding(top = 8.dp).heightIn(min = 56.dp)) { Text(stringResource(R.string.owner_scan)) }
+                }
+                ToggleRow(R.string.owner_featured, f.featured) { v -> vm.edit { it.copy(featured = v) } }
+                ToggleRow(R.string.owner_hide, f.hidden) { v -> vm.edit { it.copy(hidden = v) } }
+            }
+            EditCard(R.string.owner_card_photos) {
+                val have = if (vm.isNew) vm.pendingShots else vm.photos.size
+                Text(stringResource(R.string.owner_photos_count, have), style = MaterialTheme.typography.labelLarge)
+                if (vm.photos.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(vm.photos, key = { it.id }) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            AsyncImage(photoModel(context, it.shaThumb), null, Modifier.size(72.dp).clip(RoundedCornerShape(13.dp)))
+                            TextButton(onClick = { removing = it.id }) { Text(stringResource(R.string.owner_photo_remove)) }
+                        }
+                    }
+                }
+                removing?.let { id ->
+                    AlertDialog(
+                        onDismissRequest = { removing = null },
+                        title = { Text(stringResource(R.string.owner_photo_remove_q)) },
+                        confirmButton = { Button(onClick = { vm.removePhoto(id); removing = null }) { Text(stringResource(R.string.owner_photo_remove)) } },
+                        dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.owner_cancel)) } },
+                    )
+                }
+                vm.error?.let { Text(stringResource(R.string.owner_photo_error), color = MaterialTheme.colorScheme.error) }
+                OutlinedButton(onClick = { capturing = true }, enabled = vm.photoRoom > 0, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                    Text(stringResource(R.string.owner_add_photos))
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun EditCard(title: Int, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).border(1.dp, Brand.Line, RoundedCornerShape(18.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(stringResource(title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.W700)
+        content()
     }
 }
 

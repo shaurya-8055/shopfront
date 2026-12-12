@@ -95,6 +95,10 @@
     <string name="owner_featured">डिस्प्ले पर खास</string>
     <string name="owner_hide">दुकान के डिस्प्ले से छिपाएँ</string>
     <string name="owner_photos_count">4 में से %1$d फ़ोटो</string>
+    <string name="owner_card_details">जानकारी</string>
+    <string name="owner_card_price">दाम</string>
+    <string name="owner_card_display">दिखावट</string>
+    <string name="owner_card_photos">फ़ोटो</string>
     <string name="owner_add_photos">फ़ोटो जोड़ें</string>
     <string name="owner_photo_remove">हटाएँ</string>
     <string name="owner_photo_remove_q">फ़ोटो हटाएँ?</string>

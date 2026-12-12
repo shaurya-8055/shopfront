@@ -130,7 +130,7 @@ class OwnerFlowsTest {
         waitText("Stationery") // the category chips come from Room
         rule.onNodeWithText("Stationery").performScrollTo().performClick()
         rule.onNodeWithText(str(R.string.owner_price)).performScrollTo().performTextInput("49.50")
-        rule.onNodeWithText(str(R.string.owner_save)).performScrollTo().performClick()
+        rule.onNodeWithText(str(R.string.owner_save)).performClick()
         waitText("Gel pen")
         waitText(Money.format(4950, SaleUnit.PIECE, false))
         rule.onNodeWithText(Money.format(4950, SaleUnit.PIECE, false)).assertExists()
