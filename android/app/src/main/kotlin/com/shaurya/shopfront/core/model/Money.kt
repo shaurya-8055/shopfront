@@ -40,4 +40,7 @@ object Money {
     fun plain(paise: Long): String = if (paise % 100 == 0L) (paise / 100).toString() else "${paise / 100}.${(paise % 100).toString().padStart(2, '0')}"
 
     fun showMrp(price: Long, mrp: Long?): Boolean = mrp != null && mrp > price
+
+    /** Percent off, as the website shows it (integer division); 0 when there is no offer. */
+    fun offPercent(price: Long, mrp: Long?): Int = if (mrp != null && price > 0 && mrp > price) ((mrp - price) * 100 / mrp).toInt() else 0
 }
