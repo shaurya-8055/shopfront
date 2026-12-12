@@ -145,14 +145,18 @@ func (a *app) publicPage(w http.ResponseWriter, r *http.Request) {
 		v.L = labelsHI
 	}
 	v.Tabs = append(v.Tabs, pubTab{v.L.All, pubHref("", q, 1, hindi), cat == ""})
+	catKnown := cat == ""
 	for _, c := range res.Categories {
+		catKnown = catKnown || c.ID == cat
 		name := pick(c.NameEN, c.NameHI)
 		v.Tabs = append(v.Tabs, pubTab{name, pubHref(c.ID, q, 1, hindi), cat == c.ID})
 		if cat == c.ID {
 			v.Title += " – " + name
 		}
 	}
-	if q == "" && page == 1 {
+	if !catKnown {
+		v.NoIndex = true
+	} else if q == "" && page == 1 {
 		v.Canonical = cfg.PublicBaseURL + pubHref(cat, "", 1, false)
 	}
 	v.SwitchHref = pubHref(cat, q, page, !hindi)

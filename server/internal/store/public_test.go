@@ -164,3 +164,38 @@ func TestPublicCatalog_Paging(t *testing.T) {
 		t.Fatal("page 0 != page 1")
 	}
 }
+
+func TestPublicCatalog_TiedPositionSamePhoto(t *testing.T) {
+	s := OpenTest(t)
+	ctx := context.Background()
+	cat := pubCat(t, s, "A", 0, false)
+	p := mustProd(t, s, cat.ID, nil)
+	for i, ch := range []string{"a", "b"} {
+		ph := testPhoto(p.ID)
+		ph.ShaThumb, ph.ShaMedium = strings.Repeat(ch, 64), strings.Repeat(ch, 63)+"f"
+		out, err := s.AddPhoto(ctx, testActor, ph)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// force distinct created_at: later insert gets the later time
+		if _, err := s.db.ExecContext(ctx, `UPDATE photos SET created_at = ? WHERE id = ?`, "2026-01-0"+string(rune('1'+1-i))+"T00:00:00Z", out.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pg, err := s.PublicCatalog(ctx, PublicQuery{})
+	if err != nil || len(pg.Products) != 1 {
+		t.Fatalf("%+v %v", pg, err)
+	}
+	// photo "b" has the earlier created_at (day 01) and must win for both columns
+	if g := pg.Products[0]; *g.ShaThumb != strings.Repeat("b", 64) || *g.ShaMedium != strings.Repeat("b", 63)+"f" {
+		t.Fatalf("%+v", g)
+	}
+}
+
+func TestPublicCatalog_ManyWordsSearch(t *testing.T) {
+	s := OpenTest(t)
+	pubCat(t, s, "A", 0, false)
+	if _, err := s.PublicCatalog(context.Background(), PublicQuery{Search: strings.Repeat("w ", 5000)}); err != nil {
+		t.Fatal(err)
+	}
+}

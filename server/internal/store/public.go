@@ -65,7 +65,11 @@ func (s *Store) PublicCatalog(ctx context.Context, q PublicQuery) (PublicPage, e
 		where += ` AND p.category_id = ?`
 		args = append(args, q.CategoryID)
 	}
-	for _, w := range strings.Fields(q.Search) {
+	words := strings.Fields(q.Search)
+	if len(words) > 8 { // SQLite caps bound variables; 8 words is plenty
+		words = words[:8]
+	}
+	for _, w := range words {
 		like := "%" + likeEscaper.Replace(strings.ToLower(w)) + "%"
 		where += ` AND (lower(p.name_en) LIKE ? ESCAPE '\' OR lower(coalesce(p.name_hi,'')) LIKE ? ESCAPE '\' OR lower(coalesce(p.search_aliases,'')) LIKE ? ESCAPE '\')`
 		args = append(args, like, like, like)
@@ -74,9 +78,9 @@ func (s *Store) PublicCatalog(ctx context.Context, q PublicQuery) (PublicPage, e
 	args = append(args, PublicPageSize+1, (page-1)*PublicPageSize)
 	rows, err := s.db.QueryContext(ctx, `SELECT p.id, p.category_id, p.name_en, p.name_hi, p.price_paise, p.unit, p.pack_size, p.mrp_paise,
 		p.is_featured, c.display_style,
-		(SELECT h.sha_thumb FROM photos h WHERE h.product_id = p.id AND h.deleted = 0 ORDER BY h.position LIMIT 1),
-		(SELECT h.sha_medium FROM photos h WHERE h.product_id = p.id AND h.deleted = 0 ORDER BY h.position LIMIT 1)
+		h.sha_thumb, h.sha_medium
 		FROM products p JOIN categories c ON c.id = p.category_id AND c.deleted = 0 AND c.is_hidden = 0
+		LEFT JOIN photos h ON h.id = (SELECT id FROM photos WHERE product_id = p.id AND deleted = 0 ORDER BY position, created_at, id LIMIT 1)
 		WHERE `+where+` ORDER BY p.is_featured DESC, c.sort_order, p.name_en, p.id LIMIT ? OFFSET ?`, args...)
 	if err != nil {
 		return pg, err

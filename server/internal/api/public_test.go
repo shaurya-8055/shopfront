@@ -75,7 +75,7 @@ func TestPublic_HidesPrivate(t *testing.T) {
 	c := pubCategory(t, st, "Stationery", "TILES", false)
 	hc := pubCategory(t, st, "Secret shelf", "TILES", true)
 	vis := pubProduct(t, st, c.ID, "Visible pen", func(p *store.Product) {
-		bc, n := "8901234567890", int64(987)
+		bc, n := "8901234567890", int64(98765432)
 		p.Barcode, p.StockQty = &bc, &n
 	})
 	if vp, err := st.GetProduct(t.Context(), vis.ID); err != nil || vp.UpdatedByName == nil || *vp.UpdatedByName != "Asha" {
@@ -91,7 +91,7 @@ func TestPublic_HidesPrivate(t *testing.T) {
 	if !strings.Contains(body, "Visible pen") {
 		t.Fatal("visible product missing")
 	}
-	for _, bad := range []string{"Hidden pen", "Secret shelf", "Shelf item", "Deleted pen", "Asha", "8901234567890", "987"} {
+	for _, bad := range []string{"Hidden pen", "Secret shelf", "Shelf item", "Deleted pen", "Asha", "8901234567890", "98765432"} {
 		if strings.Contains(body, bad) {
 			t.Errorf("body leaks %q", bad)
 		}
@@ -137,6 +137,16 @@ func TestPublic_SearchAndCategory(t *testing.T) {
 	}
 	if strings.Contains(body, "noindex") || !strings.Contains(body, `rel="canonical" href="https://shop.example.com/"`) {
 		t.Fatal("root")
+	}
+}
+
+func TestPublic_UnknownCategoryNoCanonical(t *testing.T) {
+	srv, st := newPublicServer(t, nil)
+	c := pubCategory(t, st, "C", "PRICE_LIST", false)
+	pubProduct(t, st, c.ID, "Stapler", nil)
+	_, _, body := pubGet(t, srv, "/?c=junk")
+	if !strings.Contains(body, "noindex") || strings.Contains(body, `rel="canonical"`) {
+		t.Fatal("unknown category must be noindex without canonical")
 	}
 }
 

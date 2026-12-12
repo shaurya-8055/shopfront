@@ -29,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,7 +105,7 @@ fun HomeScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     // Public catalogue page lives at the server root. Rendered once; not clickable.
                     val qr = remember { qrBitmap(BuildConfig.SERVER_URL).asImageBitmap() }
-                    Image(qr, null, Modifier.size(96.dp).testTag("browse-qr"))
+                    Image(qr, null, Modifier.size(96.dp).testTag("browse-qr"), filterQuality = FilterQuality.None)
                     Text(stringResource(R.string.display_browse_home), style = MaterialTheme.typography.labelSmall)
                 }
                 LanguageToggle(onToggleLanguage)
