@@ -22,9 +22,9 @@
 <input type="search" name="q" value="{{.Q}}" placeholder="{{.L.Search}}" aria-label="{{.L.Search}}">
 </form>
 <a class="lang" href="{{.SwitchHref}}" lang="{{.L.SwitchLang}}">{{.L.Switch}}</a>
-{{if .WhatsApp}}<a class="ib dk js-only" href="#orders" hidden aria-label="{{.L.NavOrders}}"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></a>
+{{if .WhatsApp}}<a class="ib dk js-only" href="#orders" hidden aria-label="{{.L.NavOrders}}"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></a>{{end}}
 <a class="ib dk js-only" href="#profile" hidden aria-label="{{.L.NavProfile}}"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></a>
-<a class="ib js-only" href="#cart" hidden aria-label="{{index .I18n "cart"}}"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1.3"/><circle cx="19" cy="21" r="1.3"/><path d="M2.5 3h3l2.6 12.4a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 2-1.6L22 7H6.4"/></svg><span class="count" id="cart-count">0</span></a>{{end}}
+{{if .WhatsApp}}<a class="ib js-only" href="#cart" hidden aria-label="{{index .I18n "cart"}}"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1.3"/><circle cx="19" cy="21" r="1.3"/><path d="M2.5 3h3l2.6 12.4a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 2-1.6L22 7H6.4"/></svg><span class="count" id="cart-count">0</span></a>{{end}}
 </div></header>
 <div class="page">
 <nav id="cats" class="cats" aria-label="{{.L.NavCats}}">
@@ -80,8 +80,8 @@
 <a href="{{.HomeHref}}"{{if .Home}} class="on"{{end}}><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>{{.L.NavHome}}</a>
 <a href="#cats">{{template "grid"}}{{.L.NavCats}}</a>
 <a href="{{.OfferHref}}"{{if eq .F "offer"}} class="on"{{end}}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>{{.L.NavOffers}}</a>
-{{if .WhatsApp}}<a class="js-only" href="#orders" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>{{.L.NavOrders}}</a>
-<a class="js-only" href="#profile" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>{{.L.NavProfile}}</a>{{end}}
+{{if .WhatsApp}}<a class="js-only" href="#orders" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>{{.L.NavOrders}}</a>{{end}}
+<a class="js-only" href="#profile" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>{{.L.NavProfile}}</a>
 </nav>
 {{if .WhatsApp}}<a id="cartbar" href="#cart" hidden></a>{{end}}
 <div id="sheet-cart" hidden></div>

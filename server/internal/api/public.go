@@ -125,7 +125,7 @@ type pubLabels struct {
 	Tagline, S1Title, S1Sub, S1Btn, S2Title, S2Sub, S2Btn, S3Title, S3Sub, S3Btn                                   string
 	Trending, SeeAll, AllProducts, StripText, BookListMsg                                                          string
 	NavHome, NavCats, NavOffers, NavOrders, NavProfile                                                             string
-	OnOffer, U10, R10to50, O50, Sort, SortRec, SortAsc, SortDesc, Items, Off, ResultsFor, Close                    string
+	OnOffer, U10, R10to50, O50, Sort, SortRec, SortAsc, SortDesc, Item, Items, Off, ResultsFor, Close              string
 }
 
 var labelsEN = pubLabels{
@@ -141,7 +141,7 @@ var labelsEN = pubLabels{
 	NavHome: "Home", NavCats: "Categories", NavOffers: "Offers", NavOrders: "Orders", NavProfile: "Profile",
 	OnOffer: "On offer", U10: "Under ₹10", R10to50: "₹10 – ₹50", O50: "Above ₹50",
 	Sort: "Sort", SortRec: "Recommended", SortAsc: "Price: low to high", SortDesc: "Price: high to low",
-	Items: "%d items", Off: "%d%% OFF", ResultsFor: "Results for", Close: "Close",
+	Item: "%d item", Items: "%d items", Off: "%d%% OFF", ResultsFor: "Results for", Close: "Close",
 }
 
 var labelsHI = pubLabels{
@@ -157,7 +157,7 @@ var labelsHI = pubLabels{
 	NavHome: "होम", NavCats: "श्रेणियाँ", NavOffers: "ऑफ़र", NavOrders: "ऑर्डर", NavProfile: "प्रोफ़ाइल",
 	OnOffer: "ऑफ़र पर", U10: "₹10 से कम", R10to50: "₹10 – ₹50", O50: "₹50 से ऊपर",
 	Sort: "क्रम", SortRec: "सुझाए गए", SortAsc: "दाम: कम से ज़्यादा", SortDesc: "दाम: ज़्यादा से कम",
-	Items: "%d सामान", Off: "%d%% छूट", ResultsFor: "खोज:", Close: "बंद करें",
+	Item: "%d सामान", Items: "%d सामान", Off: "%d%% छूट", ResultsFor: "खोज:", Close: "बंद करें",
 }
 
 // jsEN/jsHI are the script's labels, sent as the #i18n JSON.
@@ -264,6 +264,12 @@ func (a *app) publicPage(w http.ResponseWriter, r *http.Request) {
 		}
 		return en
 	}
+	items := func(n int) string {
+		if n == 1 {
+			return fmt.Sprintf(L.Item, n)
+		}
+		return fmt.Sprintf(L.Items, n)
+	}
 	at := func(mut func(*pubParams)) string { q := pubParams{Hindi: p.Hindi}; mut(&q); return q.href() }
 	v := pubView{L: L, Hindi: p.Hindi, Shop: cfg.ShopName, Title: cfg.ShopName, Q: p.Q, Cat: p.Cat, F: p.F, Sort: p.Sort,
 		WhatsApp: cfg.ShopWhatsApp, Maps: cfg.ShopMapsURL, HasMore: res.HasMore,
@@ -279,16 +285,16 @@ func (a *app) publicPage(w http.ResponseWriter, r *http.Request) {
 		name, icon := pick(c.NameEN, c.NameHI), categoryIcon(c.NameEN)
 		cat := c.ID
 		v.Cats = append(v.Cats, pubLink{Label: name, Href: at(func(q *pubParams) { q.Cat = cat }), Icon: icon,
-			Count: fmt.Sprintf(L.Items, c.Count), On: c.ID == p.Cat})
+			Count: items(c.Count), On: c.ID == p.Cat})
 		if c.ID == p.Cat {
 			v.Title += " – " + name
-			v.HeroTitle, v.HeroSub, v.HeroIcon = name, fmt.Sprintf(L.Items, c.Count), icon
+			v.HeroTitle, v.HeroSub, v.HeroIcon = name, items(c.Count), icon
 		}
 	}
-	v.AllCount = fmt.Sprintf(L.Items, total)
+	v.AllCount = items(total)
 	v.Tiles = append(append([]pubLink{{Label: L.All, Href: v.AllHref}}, v.Cats...), pubLink{Label: L.OnOffer, Href: v.OfferHref, Icon: "label"})
 	if p.Cat == "" {
-		v.HeroSub = fmt.Sprintf(L.Items, res.Total)
+		v.HeroSub = items(res.Total)
 	}
 	allChip := L.All
 	if p.Q == "" {

@@ -143,6 +143,10 @@ func TestPublic_HomeSections(t *testing.T) {
 	if !strings.Contains(body, `class="hero"`) || !strings.Contains(body, "2 items") {
 		t.Error("category hero with count missing")
 	}
+	_, _, body = pubGet(t, srv, "/?c="+c2.ID)
+	if !strings.Contains(body, "<p>1 item</p>") || strings.Contains(body, "1 items") {
+		t.Error("one product must read \"1 item\"")
+	}
 }
 
 func TestPublic_FilterAndSortParams(t *testing.T) {
@@ -207,6 +211,9 @@ func TestPublic_NoWhatsAppHidesOrdering(t *testing.T) {
 		if strings.Contains(body, bad) {
 			t.Errorf("has %s", bad)
 		}
+	}
+	if strings.Count(body, `href="#profile"`) != 2 { // header icon and bottom nav: Profile (name, language, directions) stays without WhatsApp
+		t.Error("profile links missing")
 	}
 }
 
