@@ -43,7 +43,9 @@ export const totals = (cart) => cart.reduce(
 export const canSend = (cart, mode, address) =>
   cart.length > 0 && (mode !== "delivery" || address.trim() !== "");
 
-const clean = (s, max) => s.trim().replace(/\s*[\r\n]+\s*/g, ", ").replace(/\s+/g, " ").slice(0, max);
+const clean = (s) => s.trim().replace(/\s*[\r\n]+\s*/g, ", ").replace(/\s+/g, " ");
+// cut by code point (not UTF-16 unit) so waHref never sees a lone surrogate
+const cut = (s, max) => Array.from(clean(s)).slice(0, max).join("").trimEnd();
 
 const COPY = {
   en: (shop) => [`Hi ${shop}, I'd like to order:`, "Total: ", "🛵 Delivery to: ", "🏪 I'll pick it up from the shop"],
@@ -52,12 +54,12 @@ const COPY = {
 
 export function orderText(cart, { shop, lang, mode, address, name }) {
   const [head, total, deliv, pick] = COPY[lang === "hi" ? "hi" : "en"](shop);
-  const who = clean(name, NAME_MAX);
+  const who = cut(name, NAME_MAX);
   return [
     head,
     ...cart.map((l) => `• ${l.qty} × ${l.name}${l.unit ? ` (${l.unit})` : ""} — ${rupees(l.qty * l.pricePaise)}`),
     total + rupees(totals(cart).paise),
-    mode === "delivery" ? deliv + clean(address, ADDRESS_MAX) : pick,
+    mode === "delivery" ? deliv + cut(address, ADDRESS_MAX) : pick,
     ...(who ? ["— " + who] : []),
   ].join("\n");
 }

@@ -114,3 +114,12 @@ test("pushOrder", () => {
   assert.equal(o.length, MAX_ORDERS);
   assert.equal(o[0].i, 20);
 });
+
+test("emoji address cut at the limit still encodes", () => {
+  const t = orderText(cart, { ...base, address: "🏠".repeat(150), name: "🏠".repeat(100) });
+  assert.ok(t.includes("Delivery to: " + "🏠".repeat(150) + "\n"));
+  assert.ok(t.endsWith("— " + "🏠".repeat(60)));
+  assert.doesNotThrow(() => waHref("911", t));
+  const odd = orderText(cart, { ...base, address: "a" + "🏠".repeat(150) });
+  assert.doesNotThrow(() => waHref("911", odd));
+});
