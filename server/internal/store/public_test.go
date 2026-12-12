@@ -199,3 +199,161 @@ func TestPublicCatalog_ManyWordsSearch(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// pubPriced makes one product per rupee price, named "p<rupees>" so name order is not price order.
+func pubPriced(t *testing.T, s *Store, cat string, rupees ...int64) map[int64]Product {
+	t.Helper()
+	out := map[int64]Product{}
+	for _, r := range rupees {
+		out[r] = mustProd(t, s, cat, func(p *Product) { p.NameEN = fmt.Sprintf("p%d", r); p.PricePaise = r * 100 })
+	}
+	return out
+}
+
+func pubQ(t *testing.T, s *Store, q PublicQuery) PublicPage {
+	t.Helper()
+	pg, err := s.PublicCatalog(context.Background(), q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pg
+}
+
+func TestPublicCatalog_Filters(t *testing.T) {
+	s := OpenTest(t)
+	cat := pubCat(t, s, "A", 0, false)
+	p := pubPriced(t, s, cat.ID, 5, 10, 50, 0)
+	p[51] = mustProd(t, s, cat.ID, func(x *Product) { x.NameEN = "p51"; x.PricePaise = 5100; x.MrpPaise = i64(6000) })
+	for _, c := range []struct {
+		f    string
+		want []string
+	}{
+		{"offer", []string{p[51].ID}},
+		{"u10", []string{p[5].ID}},
+		{"10to50", []string{p[10].ID, p[50].ID}},
+		{"o50", []string{p[51].ID}},
+		{"bogus", []string{p[0].ID, p[10].ID, p[5].ID, p[50].ID, p[51].ID}},
+	} {
+		got := pubIDs(pubQ(t, s, PublicQuery{Filter: c.f}))
+		if len(got) != len(c.want) {
+			t.Fatalf("%s: %v want %v", c.f, got, c.want)
+		}
+		seen := map[string]bool{}
+		for _, id := range got {
+			seen[id] = true
+		}
+		for _, id := range c.want {
+			if !seen[id] {
+				t.Fatalf("%s: %v want %v", c.f, got, c.want)
+			}
+		}
+	}
+}
+
+func TestPublicCatalog_PriceSort(t *testing.T) {
+	s := OpenTest(t)
+	cat := pubCat(t, s, "A", 0, false)
+	p := pubPriced(t, s, cat.ID, 5, 10, 50, 51, 0)
+	if got := pubIDs(pubQ(t, s, PublicQuery{Sort: "price_asc"})); !eqIDs(got, p[5].ID, p[10].ID, p[50].ID, p[51].ID, p[0].ID) {
+		t.Fatalf("asc %v", got)
+	}
+	if got := pubIDs(pubQ(t, s, PublicQuery{Sort: "price_desc"})); !eqIDs(got, p[51].ID, p[50].ID, p[10].ID, p[5].ID, p[0].ID) {
+		t.Fatalf("desc %v", got)
+	}
+	// equal prices: name_en, then id
+	s2 := OpenTest(t)
+	c2 := pubCat(t, s2, "A", 0, false)
+	b := mustProd(t, s2, c2.ID, func(x *Product) { x.NameEN = "b" })
+	a := mustProd(t, s2, c2.ID, func(x *Product) { x.NameEN = "a" })
+	if got := pubIDs(pubQ(t, s2, PublicQuery{Sort: "price_asc"})); !eqIDs(got, a.ID, b.ID) {
+		t.Fatalf("tie %v", got)
+	}
+}
+
+func TestPublicCatalog_ZeroPriceFiltersAndSort(t *testing.T) {
+	s := OpenTest(t)
+	cat := pubCat(t, s, "A", 0, false)
+	p := pubPriced(t, s, cat.ID, 0, 5, 20, 99)
+	for _, f := range []string{"u10", "10to50", "o50"} {
+		for _, id := range pubIDs(pubQ(t, s, PublicQuery{Filter: f})) {
+			if id == p[0].ID {
+				t.Fatalf("zero-price product in %s", f)
+			}
+		}
+	}
+	for _, so := range []string{"price_asc", "price_desc"} {
+		got := pubIDs(pubQ(t, s, PublicQuery{Sort: so}))
+		if len(got) != 4 || got[3] != p[0].ID {
+			t.Fatalf("%s %v", so, got)
+		}
+	}
+}
+
+func TestPublicCatalog_FilterWithSearchAndPaging(t *testing.T) {
+	s := OpenTest(t)
+	cat := pubCat(t, s, "A", 0, false)
+	for i := range PublicPageSize + 1 {
+		mustProd(t, s, cat.ID, func(p *Product) { p.NameEN = fmt.Sprintf("Widget %03d", i); p.PricePaise = 500 })
+	}
+	mustProd(t, s, cat.ID, func(p *Product) { p.NameEN = "Widget big"; p.PricePaise = 9000 })
+	mustProd(t, s, cat.ID, func(p *Product) { p.NameEN = "Other"; p.PricePaise = 500 })
+	pg := pubQ(t, s, PublicQuery{Filter: "u10", Search: "widget"})
+	if len(pg.Products) != PublicPageSize || !pg.HasMore {
+		t.Fatalf("page1 %d %v", len(pg.Products), pg.HasMore)
+	}
+	pg = pubQ(t, s, PublicQuery{Filter: "u10", Search: "widget", Page: 2})
+	if len(pg.Products) != 1 || pg.HasMore {
+		t.Fatalf("page2 %d %v", len(pg.Products), pg.HasMore)
+	}
+}
+
+func TestPublicCatalog_CountsAndTotal(t *testing.T) {
+	s := OpenTest(t)
+	ctx := context.Background()
+	a, b, h := pubCat(t, s, "A", 0, false), pubCat(t, s, "B", 1, false), pubCat(t, s, "H", 2, true)
+	mustProd(t, s, a.ID, func(p *Product) { p.NameEN = "x" })
+	mustProd(t, s, a.ID, func(p *Product) { p.NameEN = "y" })
+	mustProd(t, s, a.ID, func(p *Product) { p.IsHidden = true })
+	d := mustProd(t, s, a.ID, nil)
+	if err := s.DeleteProduct(ctx, testActor, d.ID); err != nil {
+		t.Fatal(err)
+	}
+	mustProd(t, s, b.ID, nil)
+	mustProd(t, s, h.ID, nil)
+	pg := pubQ(t, s, PublicQuery{Search: "x", Filter: "o50"})
+	if len(pg.Categories) != 2 || pg.Categories[0].Count != 2 || pg.Categories[1].Count != 1 {
+		t.Fatalf("%+v", pg.Categories)
+	}
+	if pg.Total != 3 {
+		t.Fatalf("total %d", pg.Total)
+	}
+	if pg = pubQ(t, s, PublicQuery{CategoryID: a.ID, Search: "x"}); pg.Total != 2 {
+		t.Fatalf("total %d", pg.Total)
+	}
+}
+
+func TestPublicFeatured(t *testing.T) {
+	s := OpenTest(t)
+	ctx := context.Background()
+	a, hc := pubCat(t, s, "A", 0, false), pubCat(t, s, "H", 1, true)
+	f1 := mustProd(t, s, a.ID, func(p *Product) { p.NameEN = "a"; p.IsFeatured = true })
+	mustProd(t, s, a.ID, func(p *Product) { p.NameEN = "b"; p.IsFeatured = true })
+	mustProd(t, s, a.ID, func(p *Product) { p.NameEN = "c" })
+	mustProd(t, s, a.ID, func(p *Product) { p.IsFeatured = true; p.IsHidden = true })
+	mustProd(t, s, hc.ID, func(p *Product) { p.IsFeatured = true })
+	ph := testPhoto(f1.ID)
+	ph.ShaThumb, ph.ShaMedium = strings.Repeat("b", 64), strings.Repeat("b", 63)+"f"
+	if _, err := s.AddPhoto(ctx, testActor, ph); err != nil {
+		t.Fatal(err)
+	}
+	all, err := s.PublicFeatured(ctx, 10)
+	if err != nil || len(all) != 2 || all[0].ID != f1.ID {
+		t.Fatalf("%+v %v", all, err)
+	}
+	if all[0].ShaThumb == nil || *all[0].ShaThumb != ph.ShaThumb || *all[0].ShaMedium != ph.ShaMedium || all[1].ShaThumb != nil {
+		t.Fatalf("%+v", all)
+	}
+	if one, err := s.PublicFeatured(ctx, 1); err != nil || len(one) != 1 {
+		t.Fatalf("%+v %v", one, err)
+	}
+}
