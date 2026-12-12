@@ -1,5 +1,6 @@
 package com.shaurya.shopfront.display
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.lazy.LazyRow
@@ -26,6 +28,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -36,12 +40,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
+import com.shaurya.shopfront.BuildConfig
 import com.shaurya.shopfront.R
 import com.shaurya.shopfront.core.formatWhen
 import com.shaurya.shopfront.core.model.Money
 import com.shaurya.shopfront.data.db.CategoryEntity
 import com.shaurya.shopfront.data.db.ProductEntity
 import com.shaurya.shopfront.data.db.ProductWithCover
+import com.shaurya.shopfront.owner.admin.qrBitmap
 import com.shaurya.shopfront.owner.catalog.unitOf
 import java.time.Instant
 
@@ -95,6 +101,12 @@ fun HomeScreen(
                     }
                 }
                 if (onScan != null) Button(onClick = onScan, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.display_scan)) }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    // Public catalogue page lives at the server root. Rendered once; not clickable.
+                    val qr = remember { qrBitmap(BuildConfig.SERVER_URL).asImageBitmap() }
+                    Image(qr, null, Modifier.size(96.dp).testTag("browse-qr"))
+                    Text(stringResource(R.string.display_browse_home), style = MaterialTheme.typography.labelSmall)
+                }
                 LanguageToggle(onToggleLanguage)
             }
             LazyRow(Modifier.testTag("chips"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
@@ -127,6 +128,14 @@ class DisplayFlowsTest {
         waitForItem("Rates", "chips")
         waitForItem("Blue pen")
         waitForItem("Notebook")
+    }
+
+    @Test fun homeShowsBrowseFromHomeQr(): Unit = runBlocking {
+        seed()
+        show()
+        waitForTag("browse-qr")
+        rule.onNodeWithTag("browse-qr").assertExists()
+        rule.onNodeWithText(str(R.string.display_browse_home)).assertIsDisplayed()
     }
 
     @Test fun searchingPenFilters(): Unit = runBlocking {

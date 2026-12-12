@@ -219,6 +219,7 @@
     <string name="display_all">सभी</string>
     <string name="display_featured">खास सामान</string>
     <string name="display_scan">स्कैन</string>
+    <string name="display_browse_home">घर से देखें</string>
     <string name="display_updated">आखिरी अपडेट %1$s</string>
     <string name="display_mrp">MRP %1$s</string>
     <string name="display_no_results">कुछ नहीं मिला</string>

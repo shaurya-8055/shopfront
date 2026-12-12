@@ -219,6 +219,7 @@
     <string name="display_all">All</string>
     <string name="display_featured">Featured</string>
     <string name="display_scan">Scan</string>
+    <string name="display_browse_home">Browse from home</string>
     <string name="display_lang_toggle" translatable="false">हिंदी / English</string>
     <string name="display_updated">Last updated %1$s</string>
     <string name="display_ask_counter" translatable="false">Ask at the counter / काउंटर पर पूछें</string>
