@@ -8,11 +8,20 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/shaurya-8055/shopfront/server/internal/auth"
 	"github.com/shaurya-8055/shopfront/server/internal/config"
 	"github.com/shaurya-8055/shopfront/server/internal/store"
 )
 
-var pubActor = store.Actor{ID: "u1", Kind: "user", Role: "ADMIN", Name: "Asha"}
+// pubActor returns a real staff user named Asha, so her name is stored as updated_by_name on what she writes.
+func pubActor(t *testing.T, st *store.Store) store.Actor {
+	t.Helper()
+	u, err := st.UpsertGoogleUser(t.Context(), auth.Identity{Sub: "asha", Email: "asha@example.com", Name: "Asha", EmailVerified: true}, testAdminEmail, testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return store.Actor{ID: u.ID, Kind: "user", Role: "ADMIN", Name: "Asha"}
+}
 
 func pubGet(t *testing.T, srv, path string) (int, http.Header, string) {
 	t.Helper()
@@ -27,7 +36,7 @@ func pubGet(t *testing.T, srv, path string) (int, http.Header, string) {
 
 func pubCategory(t *testing.T, st *store.Store, name, style string, hidden bool) store.Category {
 	t.Helper()
-	c, err := st.CreateCategory(t.Context(), pubActor, store.Category{ID: store.NewTestID(), NameEN: name, DisplayStyle: style, IsHidden: hidden})
+	c, err := st.CreateCategory(t.Context(), pubActor(t, st), store.Category{ID: store.NewTestID(), NameEN: name, DisplayStyle: style, IsHidden: hidden})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +49,7 @@ func pubProduct(t *testing.T, st *store.Store, cat, name string, mut func(*store
 	if mut != nil {
 		mut(&p)
 	}
-	out, err := st.CreateProduct(t.Context(), pubActor, p)
+	out, err := st.CreateProduct(t.Context(), pubActor(t, st), p)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,14 +74,17 @@ func TestPublic_HidesPrivate(t *testing.T) {
 	srv, st := newPublicServer(t, nil)
 	c := pubCategory(t, st, "Stationery", "TILES", false)
 	hc := pubCategory(t, st, "Secret shelf", "TILES", true)
-	pubProduct(t, st, c.ID, "Visible pen", func(p *store.Product) {
+	vis := pubProduct(t, st, c.ID, "Visible pen", func(p *store.Product) {
 		bc, n := "8901234567890", int64(987)
 		p.Barcode, p.StockQty = &bc, &n
 	})
+	if vp, err := st.GetProduct(t.Context(), vis.ID); err != nil || vp.UpdatedByName == nil || *vp.UpdatedByName != "Asha" {
+		t.Fatalf("private read must carry the staff name (else the Asha check proves nothing): %+v %v", vp, err)
+	}
 	pubProduct(t, st, c.ID, "Hidden pen", func(p *store.Product) { p.IsHidden = true })
 	pubProduct(t, st, hc.ID, "Shelf item", nil)
 	d := pubProduct(t, st, c.ID, "Deleted pen", nil)
-	if err := st.DeleteProduct(t.Context(), pubActor, d.ID); err != nil {
+	if err := st.DeleteProduct(t.Context(), pubActor(t, st), d.ID); err != nil {
 		t.Fatal(err)
 	}
 	_, _, body := pubGet(t, srv, "/")
@@ -97,7 +109,7 @@ func TestPublic_EscapesNames(t *testing.T) {
 }
 
 func TestPublic_SearchAndCategory(t *testing.T) {
-	srv, st := newPublicServer(t, nil)
+	srv, st := newPublicServer(t, func(c *config.Config) { c.ShopName = "Shop" })
 	c1 := pubCategory(t, st, "Office", "PRICE_LIST", false)
 	c2 := pubCategory(t, st, "Toys", "TILES", false)
 	pubProduct(t, st, c1.ID, "Stapler", nil)
@@ -113,10 +125,16 @@ func TestPublic_SearchAndCategory(t *testing.T) {
 	if strings.Contains(body, "noindex") {
 		t.Fatal("category tab must be indexable")
 	}
+	if !strings.Contains(body, `<meta name="description" content="Shop – Toys">`) {
+		t.Fatal("category description")
+	}
 	if !strings.Contains(body, `rel="canonical" href="https://shop.example.com/?c=`+c2.ID+`"`) {
 		t.Fatal("category canonical")
 	}
 	_, _, body = pubGet(t, srv, "/")
+	if !strings.Contains(body, `<meta name="description" content="Shop">`) {
+		t.Fatal("root description")
+	}
 	if strings.Contains(body, "noindex") || !strings.Contains(body, `rel="canonical" href="https://shop.example.com/"`) {
 		t.Fatal("root")
 	}
