@@ -16,6 +16,9 @@ type Config struct {
 	Port            string
 	PublicBaseURL   string
 	ShopTZ          *time.Location
+	ShopName        string
+	ShopWhatsApp    string // digits only, for wa.me links
+	ShopMapsURL     string
 }
 
 // Load reads and validates configuration. It fails if any required variable is empty.
@@ -54,5 +57,15 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, fmt.Errorf("SHOP_TZ: %w", err)
 	}
 	c.ShopTZ = loc
+	if c.ShopName = req("SHOP_NAME"); c.ShopName == "" {
+		c.ShopName = "Pooja Book Dipo"
+	}
+	c.ShopWhatsApp = req("SHOP_WHATSAPP")
+	for _, r := range c.ShopWhatsApp {
+		if r < '0' || r > '9' {
+			return Config{}, fmt.Errorf("SHOP_WHATSAPP must be digits only (country code included, no + or spaces)")
+		}
+	}
+	c.ShopMapsURL = req("SHOP_MAPS_URL")
 	return c, nil
 }

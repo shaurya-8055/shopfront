@@ -60,3 +60,45 @@ func TestLoad_TrimsTrailingSlashOnBaseURL(t *testing.T) {
 		t.Fatalf("got %q, %v", c.PublicBaseURL, err)
 	}
 }
+
+func withEnv(extra map[string]string) map[string]string {
+	m := map[string]string{}
+	for k, v := range full {
+		m[k] = v
+	}
+	for k, v := range extra {
+		m[k] = v
+	}
+	return m
+}
+
+func TestLoad_ShopDefaults(t *testing.T) {
+	c, err := Load(env(full))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.ShopName != "Pooja Book Dipo" || c.ShopWhatsApp != "" || c.ShopMapsURL != "" {
+		t.Errorf("unexpected shop defaults %q %q %q", c.ShopName, c.ShopWhatsApp, c.ShopMapsURL)
+	}
+}
+
+func TestLoad_ShopValues(t *testing.T) {
+	c, err := Load(env(withEnv(map[string]string{
+		"SHOP_NAME":     " X Store ",
+		"SHOP_WHATSAPP": " 918318992679 ",
+		"SHOP_MAPS_URL": "https://share.google/abc",
+	})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.ShopName != "X Store" || c.ShopWhatsApp != "918318992679" || c.ShopMapsURL != "https://share.google/abc" {
+		t.Errorf("got %q %q %q", c.ShopName, c.ShopWhatsApp, c.ShopMapsURL)
+	}
+}
+
+func TestLoad_ShopWhatsAppDigitsOnly(t *testing.T) {
+	_, err := Load(env(withEnv(map[string]string{"SHOP_WHATSAPP": "+91 83189-92679"})))
+	if err == nil || !strings.Contains(err.Error(), "SHOP_WHATSAPP") {
+		t.Errorf("got err %v, want error naming SHOP_WHATSAPP", err)
+	}
+}
