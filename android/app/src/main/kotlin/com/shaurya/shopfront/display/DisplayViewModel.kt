@@ -39,6 +39,7 @@ class DisplayViewModel @Inject constructor(
 ) : ViewModel() {
     val query = MutableStateFlow("")
     val category = MutableStateFlow<String?>(null)
+    val counter = CounterList()
 
     private fun <T> Flow<T>.state(initial: T): StateFlow<T> =
         stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial)

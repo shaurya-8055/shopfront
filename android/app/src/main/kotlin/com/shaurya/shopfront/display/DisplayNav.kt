@@ -44,6 +44,7 @@ fun DisplayNav(
             nowMs = now()
             idle = timer.state(onDetail = openId != null)
             if (idle != IdleState.Active) { openId = null; scanning = false; vm.reset() } // next customer starts clean
+            if (idle == IdleState.Slideshow) vm.counter.clear() // the counter list goes with the customer; ReturnHome keeps it
             delay(1_000)
         }
     }
