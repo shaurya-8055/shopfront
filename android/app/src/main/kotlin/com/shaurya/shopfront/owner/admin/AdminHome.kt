@@ -20,7 +20,11 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -60,7 +64,7 @@ fun AdminHome(onBack: () -> Unit, onBulk: () -> Unit, onUsers: () -> Unit, onDev
         )
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             tiles.chunked(2).forEach { pair ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     pair.forEach { (label, icon, go) -> AdminTile(label, icon, go, Modifier.weight(1f)) }
                 }
             }
@@ -72,7 +76,7 @@ fun AdminHome(onBack: () -> Unit, onBulk: () -> Unit, onUsers: () -> Unit, onDev
 private fun AdminTile(@StringRes label: Int, icon: ImageVector, onClick: () -> Unit, modifier: Modifier) {
     val shape = RoundedCornerShape(16.dp)
     Column(
-        modifier.heightIn(min = 120.dp).clip(shape).background(Color.White).border(1.dp, Brand.Line, shape).clickable(onClick = onClick).padding(16.dp),
+        modifier.fillMaxHeight().heightIn(min = 120.dp).clip(shape).background(Color.White).border(1.dp, Brand.Line, shape).clickable(role = Role.Button, onClick = onClick).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

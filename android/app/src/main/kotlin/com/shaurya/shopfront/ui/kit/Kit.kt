@@ -5,7 +5,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -128,15 +134,35 @@ fun BrandHeader(modifier: Modifier = Modifier) {
     }
 }
 
-/** Top-40% gradient hero for the chooser and sign-in screens. Call inside a full-height Column. */
+/**
+ * Chooser / sign-in layout: a gradient hero (40% of the height, growing only if its art needs more) over a white area
+ * (at least 60%) that centres [content] when it fits. The whole page scrolls, so every control stays reachable
+ * on short landscape screens and at large font scales.
+ */
 @Composable
-fun ColumnScope.BrandHero() {
-    Column(
-        Modifier.fillMaxWidth().weight(0.4f).brandGradient().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
-        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        BrandMark(64.dp)
-        BrandTitle()
+fun BrandHeroScreen(content: @Composable ColumnScope.() -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.White)) {
+        val h = maxHeight
+        val short = h < 400.dp
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = h * 0.4f).brandGradient()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                    .padding(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(if (short) 4.dp else 12.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                BrandMark(if (short) 40.dp else 64.dp)
+                BrandTitle()
+            }
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = h * 0.6f)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                content = content,
+            )
+        }
     }
 }
