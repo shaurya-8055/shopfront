@@ -5,8 +5,10 @@ import android.graphics.Color
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -260,5 +263,37 @@ class DisplayFlowsTest {
         rule.waitForIdle(); Thread.sleep(500) // give a wrongly re-run effect time to write
         val rows = db.miscDao().tapCounts()
         assertEquals(1, rows.size); assertEquals("p3", rows[0].productId); assertEquals(1, rows[0].count)
+    }
+
+    @Test fun addToListShowsTheBarAndTheList(): Unit = runBlocking {
+        seed(); show(); waitForItem("Notebook")
+        rule.onNodeWithContentDescription(str(R.string.display_add_cd, "Notebook")).performClick()
+        waitForTag("counter-bar")
+        rule.onNodeWithTag("counter-bar").performClick()
+        waitForTag("counter-list")
+        rule.onNodeWithTag("counter-list").assert(hasAnyDescendant(hasText("Notebook")))
+        rule.onNodeWithText(str(R.string.display_clear_list)).performClick()
+        waitForTag("counter-list", present = false); waitForTag("counter-bar", present = false)
+    }
+    @Test fun slideshowClearsAnOpenCounterList(): Unit = runBlocking {
+        seed(); show(); waitForItem("Notebook")
+        rule.onNodeWithContentDescription(str(R.string.display_add_cd, "Notebook")).performClick()
+        rule.onNodeWithTag("counter-bar").performClick(); waitForTag("counter-list")
+        clock += 91_000
+        waitForTag("slideshow")
+        rule.onRoot().performTouchInput { click() }
+        waitForTag("slideshow", present = false)
+        rule.onAllNodesWithTag("counter-list").assertCountEquals(0); rule.onAllNodesWithTag("counter-bar").assertCountEquals(0)
+    }
+    @Test fun onOfferChipShowsOnlyOffers(): Unit = runBlocking {
+        seed(); show(); waitForItem("Blue pen")
+        rule.onNodeWithText(str(R.string.display_filter_offer)).performClick()
+        rule.waitUntil(10_000) { revealed("Notebook", "grid") && !revealed("Blue pen", "grid") } // Notebook ₹50, MRP ₹60
+    }
+    @Test fun hiddenSelectedCategoryFallsBackToAll(): Unit = runBlocking {
+        seed(); show(); waitForItem("Rates", "chips"); rule.onNodeWithText("Rates").performClick(); waitForTag("row")
+        db.catalogDao().upsertCategories(listOf(CategoryEntity("c2", "Rates", null, 1, "PRICE_LIST", true, 2, false, "t", null, null)))
+        waitForItem("Blue pen") // grid shows All again
+        rule.onAllNodesWithTag("row").assertCountEquals(0)
     }
 }

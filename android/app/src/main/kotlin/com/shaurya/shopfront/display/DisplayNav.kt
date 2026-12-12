@@ -38,17 +38,19 @@ fun DisplayNav(
     var nowMs by remember { mutableLongStateOf(now()) }
     var idle by remember { mutableStateOf(IdleState.Active) }
     var scanning by rememberSaveable { mutableStateOf(false) }
+    var showList by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         while (true) {
             nowMs = now()
             idle = timer.state(onDetail = openId != null)
             if (idle != IdleState.Active) { openId = null; scanning = false; vm.reset() } // next customer starts clean
-            if (idle == IdleState.Slideshow) vm.counter.clear() // the counter list goes with the customer; ReturnHome keeps it
+            if (idle == IdleState.Slideshow) { showList = false; vm.counter.clear() } // the counter list goes with the customer; ReturnHome keeps it
             delay(1_000)
         }
     }
     BackHandler(enabled = openId != null) { openId = null }
+    BackHandler(enabled = showList) { showList = false }
 
     Box(
         Modifier.fillMaxSize().pointerInput(Unit) {
@@ -62,17 +64,34 @@ fun DisplayNav(
         },
     ) {
         val query by vm.query.collectAsState()
-        val selected by vm.category.collectAsState()
+        val selected by vm.selectedCategory.collectAsState()
         val categories by vm.categories.collectAsState()
         val featured by vm.featured.collectAsState()
         val lastSuccess by vm.lastSuccessAt.collectAsState()
         val products = vm.products.collectAsLazyPagingItems()
+        val counts by vm.categoryCounts.collectAsState()
+        val heroCount by vm.heroCount.collectAsState()
+        val filter by vm.filter.collectAsState()
+        val sort by vm.sort.collectAsState()
+        val lines by vm.counter.lines.collectAsState()
+        val listCount by vm.counter.count.collectAsState()
+        val listTotal by vm.counter.totalPaise.collectAsState()
+        val qty = remember(lines) { lines.associate { it.id to it.qty } } // read from the collected lines so tiles recompose
         HomeScreen(
             query, { vm.query.value = it }, categories, selected, { vm.category.value = it },
             featured, products, lastSuccess, nowMs, hindi, disconnected,
             onOpen = { vm.recordTap(it); openId = it }, // count at the open, not in composition: recreation must not recount
-            onToggleLanguage = onToggleLanguage, onScan = { scanning = true },
+            onToggleLanguage = onToggleLanguage,
+            counts = counts, heroCount = heroCount,
+            filter = filter, onFilter = { vm.filter.value = it },
+            sort = sort, onSort = { vm.sort.value = it },
+            qtyOf = { qty[it] ?: 0 }, onAdd = vm.counter::add, onSetQty = vm.counter::setQty,
+            listCount = listCount, listTotalPaise = listTotal, onShowList = { showList = true },
+            onScan = { scanning = true },
         )
+        if (showList) {
+            CounterSheet(lines, listTotal, hindi, vm.counter::setQty, onClear = vm.counter::clear, onClose = { showList = false })
+        }
         openId?.let { id ->
             val loaded by remember(id) { vm.product(id).map { Loaded(it) } }.collectAsState(null)
             val l = loaded

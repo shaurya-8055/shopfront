@@ -3,13 +3,18 @@ package com.shaurya.shopfront.display
 import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shaurya.shopfront.R
 import java.util.Locale
@@ -43,7 +48,14 @@ fun isHindi(): Boolean = LocalConfiguration.current.locales[0].language == "hi"
 
 @Composable
 fun LanguageToggle(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    OutlinedButton(onClick = onClick, modifier = modifier.heightIn(min = 56.dp)) {
-        Text(stringResource(R.string.display_lang_toggle))
+    // Sits on the blue header: white text and outline.
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 56.dp),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.7f)),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+    ) {
+        Text(stringResource(R.string.display_lang_toggle), fontWeight = FontWeight.W700)
     }
 }

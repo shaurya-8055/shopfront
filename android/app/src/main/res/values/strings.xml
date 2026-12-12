@@ -217,7 +217,7 @@
     <string name="admin_pair_qr_desc">QR code to scan on the tablet</string>
     <string name="display_search_hint">Search products</string>
     <string name="display_all">All</string>
-    <string name="display_featured">Featured</string>
+    <string name="display_featured">Trending this week</string>
     <string name="display_scan">Scan</string>
     <string name="display_browse_home">Browse from home</string>
     <string name="display_lang_toggle" translatable="false">हिंदी / English</string>
@@ -235,6 +235,31 @@
     <string name="display_sync_failed">Could not load the catalogue. Check the internet and try again.</string>
     <string name="display_sync_retry">Try again</string>
     <string name="display_pair_again">Pair again</string>
+    <string name="display_all_items">All items</string>
+    <string name="display_browse_sub">Scan &amp; order on WhatsApp</string>
+    <string name="display_filter_offer">On offer</string>
+    <string name="display_filter_u10">Under ₹10</string>
+    <string name="display_filter_10_50">₹10 – ₹50</string>
+    <string name="display_filter_o50">Above ₹50</string>
+    <string name="display_sort">Sort</string>
+    <string name="display_sort_rec">Recommended</string>
+    <string name="display_sort_asc">Price: low to high</string>
+    <string name="display_sort_desc">Price: high to low</string>
+    <string name="display_results_for">Results for “%1$s”</string>
+    <string name="display_off">%1$d%% OFF</string>
+    <string name="display_add_cd">Add %1$s to list</string>
+    <string name="display_less_cd">One less</string>
+    <string name="display_more_cd">One more</string>
+    <string name="display_list_bar" translatable="false">%1$s · %2$s</string>
+    <string name="display_show_counter">Show at counter</string>
+    <string name="display_list_title">Your list — show this at the counter</string>
+    <string name="display_list_total">Total</string>
+    <string name="display_clear_list">Clear list</string>
+    <string name="display_close">Close</string>
+    <plurals name="display_items">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
     <string name="pair_title">Pair this tablet</string>
     <string name="pair_hint">Point the camera at the QR code on the owner\'s phone</string>
     <string name="pair_working">Pairing…</string>
