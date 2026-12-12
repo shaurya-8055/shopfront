@@ -221,7 +221,7 @@ fun HomeScreen(
                                 else ProductTile(row, iconOf[p.categoryId] ?: R.drawable.fluent_memo, hindi, list, { onOpen(p.id) }, Modifier.testTag("tile"))
                             }
                         }
-                        if (products.itemCount == 0 && products.loadState.refresh is LoadState.NotLoading && query.isNotBlank()) {
+                        if (products.itemCount == 0 && products.loadState.refresh is LoadState.NotLoading) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 Text(stringResource(R.string.display_no_results), style = MaterialTheme.typography.titleMedium)
                             }
@@ -305,13 +305,13 @@ private fun Header(
 
     BoxWithConstraints(Modifier.fillMaxWidth().brandGradient().padding(horizontal = 16.dp, vertical = 12.dp)) {
         val roomy = maxWidth >= 1400.dp // below this the QR pill drops its sub-line
-        if (maxWidth >= 900.dp) {
+        if (maxWidth >= 1200.dp) {
             // The cart sits outside the weighted part, so it is measured first and can never be squeezed or clipped.
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     BrandMark(46.dp)
                     BrandTitle(compact = true)
-                    Search(Modifier.weight(1f).widthIn(min = 240.dp)) // takes what the fixed-width children leave
+                    Search(Modifier.weight(1f)) // takes what the fixed-width children leave
                     Controls()
                     QrPill(showSub = roomy)
                 }

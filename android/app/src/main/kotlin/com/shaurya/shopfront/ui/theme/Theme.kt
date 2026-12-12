@@ -50,6 +50,7 @@ private val Colors = lightColorScheme(
     background = Color.White,
     surface = Color.White,
     surfaceVariant = Brand.Ice,
+    onBackground = Brand.Ink,
     onSurface = Brand.Ink,
     onSurfaceVariant = Brand.Muted,
     outline = Color(0xFF7F93B5),

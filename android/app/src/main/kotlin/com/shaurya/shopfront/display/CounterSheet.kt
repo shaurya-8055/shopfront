@@ -52,7 +52,7 @@ fun CounterSheet(lines: List<CounterLine>, totalPaise: Long, hindi: Boolean, onS
                         val name = if (hindi) l.nameHi?.takeIf { it.isNotBlank() } ?: l.nameEn else l.nameEn
                         Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(Money.format(l.pricePaise, l.unitOf(), hindi), color = Brand.Muted, style = MaterialTheme.typography.bodyLarge)
-                        Stepper(l.qty) { onSetQty(l.id, it) }
+                        Stepper(l.qty, large = true) { onSetQty(l.id, it) }
                         Text(
                             Money.format(l.pricePaise * l.qty, SaleUnit.PIECE, hindi),
                             Modifier.widthIn(min = 96.dp),

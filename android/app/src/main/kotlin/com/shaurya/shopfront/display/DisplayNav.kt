@@ -90,7 +90,7 @@ fun DisplayNav(
             listCount = listCount, listTotalPaise = listTotal, onShowList = { showList = true },
             onScan = { scanning = true },
         )
-        if (showList) {
+        if (showList && lines.isNotEmpty()) {
             CounterSheet(lines, listTotal, hindi, vm.counter::setQty, onClear = vm.counter::clear, onClose = { showList = false })
         }
         openId?.let { id ->

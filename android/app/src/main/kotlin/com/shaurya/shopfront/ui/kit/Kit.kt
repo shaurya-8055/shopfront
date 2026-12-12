@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -30,6 +29,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -47,7 +48,10 @@ import com.shaurya.shopfront.ui.theme.Brand
 
 /** The header gradient: 160 degrees, royal to blue (top-left to bottom-right, leaning down). */
 fun Modifier.brandGradient(): Modifier = drawBehind {
-    drawRect(Brush.linearGradient(listOf(Brand.Royal, Brand.Blue), start = Offset.Zero, end = Offset(size.width * 0.35f, size.height)))
+    val dx = 0.342f; val dy = 0.940f // CSS 160deg: (sin160, -cos160), y down
+    val half = (dx * size.width + dy * size.height) / 2
+    val d = Offset(dx, dy) * half
+    drawRect(Brush.linearGradient(listOf(Brand.Royal, Brand.Blue), start = center - d, end = center + d))
 }
 
 @Composable
@@ -155,14 +159,16 @@ fun BrandHeroScreen(content: @Composable ColumnScope.() -> Unit) {
                 BrandMark(if (short) 40.dp else 64.dp)
                 BrandTitle()
             }
-            Column(
-                Modifier.fillMaxWidth().heightIn(min = h * 0.6f)
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                content = content,
-            )
+            CompositionLocalProvider(LocalContentColor provides Brand.Ink) {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(min = h * 0.6f)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    content = content,
+                )
+            }
         }
     }
 }
