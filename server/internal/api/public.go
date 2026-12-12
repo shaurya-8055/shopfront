@@ -168,7 +168,7 @@ var jsEN = map[string]string{
 	"preview": "The message we receive", "send": "Send order on WhatsApp", "empty": "Your cart is empty", "add": "Add to cart",
 	"orders": "My orders", "opened": "Opened in WhatsApp", "again": "Order again", "noOrders": "No orders yet", "ordersHint": "Orders sent from this phone.",
 	"profile": "Profile", "yourName": "Your name", "saved": "Saved only on this phone.", "language": "Language",
-	"shop": "The shop", "call": "Call", "directions": "Directions",
+	"shop": "The shop", "call": "Call", "directions": "Directions", "less": "Remove one", "more": "Add one",
 }
 
 var jsHI = map[string]string{
@@ -178,7 +178,7 @@ var jsHI = map[string]string{
 	"preview": "हमें यह संदेश मिलेगा", "send": "WhatsApp पर ऑर्डर भेजें", "empty": "आपका कार्ट ख़ाली है", "add": "कार्ट में डालें",
 	"orders": "मेरे ऑर्डर", "opened": "WhatsApp में खोला गया", "again": "फिर से ऑर्डर करें", "noOrders": "अभी कोई ऑर्डर नहीं", "ordersHint": "इस फ़ोन से भेजे गए ऑर्डर।",
 	"profile": "प्रोफ़ाइल", "yourName": "आपका नाम", "saved": "सिर्फ़ इसी फ़ोन में सेव होता है।", "language": "भाषा",
-	"shop": "दुकान", "call": "कॉल करें", "directions": "रास्ता",
+	"shop": "दुकान", "call": "कॉल करें", "directions": "रास्ता", "less": "एक कम करें", "more": "एक और डालें",
 }
 
 type pubLink struct {
@@ -327,7 +327,8 @@ func (a *app) publicPage(w http.ResponseWriter, r *http.Request) {
 	more := p
 	more.Page++
 	v.MoreHref = more.href()
-	v.I18n = map[string]string{"wa": cfg.ShopWhatsApp, "maps": cfg.ShopMapsURL, "switchHref": v.SwitchHref}
+	v.I18n = map[string]string{"wa": cfg.ShopWhatsApp, "maps": cfg.ShopMapsURL, "switchHref": v.SwitchHref,
+		"close": L.Close, "item": L.Item, "itemsN": L.Items}
 	maps.Copy(v.I18n, map[bool]map[string]string{false: jsEN, true: jsHI}[p.Hindi])
 
 	icons := map[string]string{}

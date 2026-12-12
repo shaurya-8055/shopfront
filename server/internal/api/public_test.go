@@ -6,9 +6,11 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/shaurya-8055/shopfront/server/internal/auth"
 	"github.com/shaurya-8055/shopfront/server/internal/config"
@@ -245,9 +247,6 @@ func TestPublic_AssetsResolve(t *testing.T) {
 	}
 	for _, u := range urls {
 		u = html.UnescapeString(u)
-		if strings.HasPrefix(u, "/assets/app.mjs") { // TODO(task5): Task 5 adds app.mjs and removes this exception
-			continue
-		}
 		if code, _, _ := pubGet(t, srv, u); code != 200 {
 			t.Errorf("%s = %d", u, code)
 		}
@@ -509,4 +508,48 @@ func TestAskText(t *testing.T) {
 			t.Errorf("%v = %q", c, got)
 		}
 	}
+}
+
+// TestPublic_Preview serves a seeded shop on PREVIEW_ADDR until killed, for screenshots and browser
+// checks. Not a CI test: skipped unless PREVIEW_ADDR is set. PREVIEW_NO_WA=1 serves it without WhatsApp.
+func TestPublic_Preview(t *testing.T) {
+	addr := os.Getenv("PREVIEW_ADDR")
+	if addr == "" {
+		t.Skip("set PREVIEW_ADDR=127.0.0.1:8099 to serve a seeded page")
+	}
+	st := store.OpenTest(t)
+	cfg := config.Config{AdminEmail: testAdminEmail, MediaDir: t.TempDir(), PublicBaseURL: "http://" + addr, ShopTZ: istZone(t),
+		ShopName: "Pooja Book Dipo", ShopWhatsApp: "918318992679", ShopMapsURL: "https://maps.google.com/?q=Pooja+Book+Dipo"}
+	if os.Getenv("PREVIEW_NO_WA") != "" {
+		cfg.ShopWhatsApp = ""
+	}
+	pens := pubCategory(t, st, "Pens and Pencils", "TILES", false)
+	books := pubCategory(t, st, "Notebooks and Registers", "TILES", false)
+	office := pubCategory(t, st, "Office and School Supplies", "PRICE_LIST", false)
+	add := func(cat, name string, paise, mrp int64, unit, pack string, featured bool) {
+		pubProduct(t, st, cat, name, func(p *store.Product) {
+			p.PricePaise, p.Unit, p.IsFeatured = paise, unit, featured
+			if mrp > 0 {
+				p.MrpPaise = &mrp
+			}
+			if pack != "" {
+				p.PackSize = &pack
+			}
+		})
+	}
+	add(pens.ID, "Cello Gripper Pen", 1000, 0, "PIECE", "", false)
+	add(pens.ID, "Reynolds Trimax Pen", 5000, 6000, "PIECE", "", false)
+	add(pens.ID, "Apsara Platinum Pencils", 5000, 0, "PACK", "Pack of 10", true)
+	add(pens.ID, "Natraj Eraser", 500, 0, "PIECE", "", false)
+	add(pens.ID, "Camlin Geometry Box", 12000, 12500, "PIECE", "", true)
+	add(books.ID, "Classmate Notebook 172 Pages", 6000, 0, "PIECE", "", false)
+	add(books.ID, "Long Register 200 Pages", 9000, 0, "PIECE", "", false)
+	add(books.ID, "Drawing Copy", 0, 0, "PIECE", "", false)
+	add(office.ID, "Chart Paper", 1000, 0, "SHEET", "", false)
+	add(office.ID, "A4 Paper Sheet", 100, 0, "SHEET", "", false)
+	add(office.ID, "Brown Cover Roll", 1500, 0, "METRE", "", false)
+	add(office.ID, "Fevistik Glue Stick", 1500, 0, "PIECE", "", false)
+	h := New(Deps{Store: st, Verifier: &fakeVerifier{}, Now: time.Now, Config: cfg})
+	t.Logf("serving http://%s", addr)
+	t.Fatal(http.ListenAndServe(addr, h))
 }
