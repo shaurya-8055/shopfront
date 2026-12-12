@@ -121,6 +121,7 @@ const sheets = {
           h("small", {}, o.lines.map((l) => `${l.qty} × ${l.name}`).join(", ")), h("small", { class: "ok" }, "✓ " + L.opened)),
         h("button", { type: "button", class: "pill", onclick: () => {
           for (const l of o.lines) cart = setQty(cart, l, qtyOf(cart, l.id) + l.qty);
+          cart = C.refresh(cart, slots.map(([, it]) => it)); // current prices from this page
           put(KC, cart); paint(); location.replace("#cart");
         } }, L.again))) : h("p", { class: "empty" }, L.noOrders),
     ];
@@ -159,7 +160,7 @@ for (const n in sheets) if (sheets[n]) for (const [k, v] of Object.entries({ tab
 // #cart, #orders, #profile open their sheet; anything else closes it
 function route(ev) {
   const x = location.hash.slice(1), n = Object.hasOwn(sheets, x) && sheets[x] ? x : "";
-  if (ev) pushed = true;
+  if (!cur) pushed = !!ev; // only an in-page hashchange from the closed state left an entry of ours to go back to
   if (cur) $("#sheet-" + cur).hidden = true;
   if (n && !cur) back = document.activeElement;
   bd.hidden = !n;
