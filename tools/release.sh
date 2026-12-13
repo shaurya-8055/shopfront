@@ -40,7 +40,7 @@ if [[ -n "$(git -C "$ROOT" status --porcelain)" ]]; then
 fi
 
 cd "$ANDROID"
-./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx1100m -XX:MaxMetaspaceSize=512m" \
+./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx1100m -XX:MaxMetaspaceSize=1g" \
   -Pkotlin.compiler.execution.strategy=in-process lint testDebugUnitTest assembleRelease
 [[ -f "$APK" ]] || { echo "No signed release APK at $APK (is key.properties present?)" >&2; exit 1; }
 
