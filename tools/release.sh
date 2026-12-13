@@ -82,8 +82,8 @@ fi
 scp "$APK" "$SSH_TARGET:$REMOTE_APK"
 ssh "$SSH_TARGET" "$REMOTE"
 
-echo "Feed: curl -fsS $HOST/app/latest"
-FEED=$(curl -fsS "$HOST/app/latest")
+echo "Feed: curl -fsS $HOST/api/v1/app/latest"
+FEED=$(curl -fsS "$HOST/api/v1/app/latest")
 echo "$FEED"
 if [[ "$FEED" != *"$SHA"* ]]; then
   echo "Feed sha256 does not match the local APK ($SHA)" >&2; exit 1
