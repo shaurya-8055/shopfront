@@ -138,6 +138,17 @@ See [`deploy/env.example`](deploy/env.example).
 - [Server API reference](docs/server-api.md)
 - [Server setup](docs/setup.md) · [Tablet setup](docs/tablet-setup.md) · [Releasing the app](docs/release.md)
 
+## How I built this
+
+- **My decisions** (recorded in the [design doc](docs/design.md)): Go for the server, ₹0 hosting on
+  my existing Oracle Cloud VM, a counter display plus a family app with no ordering in phase 1, no
+  Play Store (signed APKs that update themselves), and shipping phase 1 complete rather than
+  cutting features.
+- **AI help:** I used Claude Code, an AI coding assistant, to draft the design and plans and to
+  write much of the code from those decisions. I reviewed the changes and ran the tests (Go with
+  `-race`, Android unit and device tests, all in CI).
+- **Known limits are written down**, not hidden: for example the idempotency note above.
+
 ## Author
 
 **Shaurya Shakya**: [GitHub](https://github.com/shaurya-8055) · [Portfolio](https://shaurya-8055.github.io/)

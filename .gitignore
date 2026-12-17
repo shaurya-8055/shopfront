@@ -14,3 +14,4 @@ android/.kotlin/
 .idea/
 !android/app/schemas/**
 *.keystore
+docs/superpowers/

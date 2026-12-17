@@ -5,16 +5,10 @@ Status: approved, and phase 1 is built.
 
 ## 1. Why this exists
 
-Two reasons, both real:
-
-1. **The shop.** Shaurya's family runs a stationery and gift shop. Prices are written by hand;
-   there is no billing software. Customers keep asking "how much is this?". An Android tablet
-   on the counter that shows every product with a clean photo and its price lets customers
-   check for themselves, and gives the family one place where prices live.
-2. **The resume.** His biggest portfolio gap is **native Android** (everything so far is
-   Flutter). This app puts the hard Android work (offline-first data, background sync,
-   CameraX, on-device ML, kiosk mode, measured performance) into a product a real business uses
-   every day. It also gives him his first **public Go** code.
+Shaurya's family runs a stationery and gift shop. Prices are written by hand; there is no
+billing software. Customers keep asking "how much is this?". An Android tablet on the counter
+that shows every product with a clean photo and its price lets customers check for themselves,
+and gives the family one place where prices live.
 
 **Success looks like:** the tablet runs in the shop every day; family members add and change
 prices without calling Shaurya; and the README carries measured numbers (cold start, jank,
@@ -389,7 +383,7 @@ guards the API.
   working without the server anyway.
 - **Expected size:** ~2,000 products, ~500 with photos × 3 sizes ≈ 1 GB. Far inside free limits.
 
-## 17. Measurements (for README and resume)
+## 17. Measurements (for the README)
 
 | Metric | How |
 |---|---|
