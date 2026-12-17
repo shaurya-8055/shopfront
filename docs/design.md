@@ -1,7 +1,7 @@
 # Shop Catalogue: in-store price display for a stationery & gift shop
 
 Design doc, 10 Dec 2026. Working name **Shopfront** (rename freely).
-Status: draft for Shaurya's approval. Nothing is built yet.
+Status: approved, and phase 1 is built.
 
 ## 1. Why this exists
 
