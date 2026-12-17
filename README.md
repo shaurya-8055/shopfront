@@ -58,7 +58,8 @@ screen reads. The screen never waits on the network to show the catalogue.
 - Every edit on a phone goes into a local **outbox** first, so the screen updates at once.
   WorkManager sends the outbox in order when the network is back, with exponential backoff.
 - Each request carries an **`Idempotency-Key`**. The server remembers processed keys, so a
-  request retried after a timeout is applied **exactly once**.
+  request retried after a timeout is not applied twice. (Known limit: the write and the key are
+  saved in two transactions, so a server crash between them could still apply one retry twice.)
 - Devices pull changes from a **change feed** (`GET /api/v1/changes?since=<seq>`), a
   monotonically increasing sequence number that works as a cursor. A new tablet starts at 0.
 - Edits send **only the fields that changed**, so an offline name edit can't carry an old
@@ -72,7 +73,7 @@ screen reads. The screen never waits on the network to show the catalogue.
 - **Bulk price changes** (for example "+5% on all notebooks") show a preview first and can be **undone**.
 
 **Go API**
-- Go **standard library `net/http`** routing (38 routes), with no web framework, on **SQLite**
+- Go **standard library `net/http`** routing (36 routes), with no web framework, on **SQLite**
   (`modernc.org/sqlite`, no CGO).
 - Google Sign-In for the family, and a **pairing code** for the tablet, which gets a revocable device token.
 - Strict input validation: unknown JSON keys are rejected, there are body size limits, money is stored as
