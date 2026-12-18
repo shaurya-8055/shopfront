@@ -74,10 +74,27 @@ func askText(name string, pricePaise int64, hindi bool) string {
 	return "Hi, do you have " + name + price + "?"
 }
 
-// categoryIcon picks a 3D icon from the English category name: a word matches a keyword it starts with; first rule wins.
+// categoryIcon picks a 3D icon from the English category name.
 func categoryIcon(nameEN string) string {
-	words := strings.FieldsFunc(strings.ToLower(nameEN), func(r rune) bool { return !unicode.IsLetter(r) })
-	for _, rule := range iconRules {
+	if ic := matchIcon(nameEN, iconRules); ic != "" {
+		return ic
+	}
+	return "memo"
+}
+
+// productIcon is the placeholder for a product without a photo: an icon for what its name says it is
+// (so a pen and a ruler in the same category look different), else its category's icon.
+func productIcon(nameEN, categoryIcon string) string {
+	if ic := matchIcon(nameEN, productIconRules); ic != "" {
+		return ic
+	}
+	return categoryIcon
+}
+
+// matchIcon: a word of name matches a keyword it starts with; the first rule wins; "" if none.
+func matchIcon(name string, rules []iconRule) string {
+	words := strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return !unicode.IsLetter(r) })
+	for _, rule := range rules {
 		for _, w := range words {
 			for _, k := range rule.keys {
 				if strings.HasPrefix(w, k) {
@@ -86,13 +103,29 @@ func categoryIcon(nameEN string) string {
 			}
 		}
 	}
-	return "memo"
+	return ""
 }
 
-var iconRules = []struct {
+type iconRule struct {
 	icon string
 	keys []string
-}{
+}
+
+var productIconRules = []iconRule{
+	{"pencil", []string{"pencil"}},
+	{"set-square", []string{"geometry"}},
+	{"ruler", []string{"scale", "ruler"}},
+	{"crayon", []string{"crayon", "marker", "highlighter", "sketch"}},
+	{"pen", []string{"pen"}},
+	{"scissors", []string{"scissor"}},
+	{"notepad", []string{"spiral", "notepad"}},
+	{"notebook", []string{"notebook", "register", "copy"}},
+	{"books", []string{"book"}},
+	{"page", []string{"paper", "sheet", "chart"}},
+	{"paperclip", []string{"stapler", "pins", "clip"}},
+}
+
+var iconRules = []iconRule{
 	{"pencil", []string{"pen", "pencil"}},
 	{"notebook", []string{"notebook", "register", "copy"}},
 	{"books", []string{"book"}},
@@ -343,7 +376,7 @@ func (a *app) publicPage(w http.ResponseWriter, r *http.Request) {
 	item := func(pr store.PublicProduct) pubItem {
 		name := pick(pr.NameEN, pr.NameHI)
 		it := pubItem{L: &v.L, ID: pr.ID, Name: name, Tiles: pr.DisplayStyle == "TILES", PricePaise: pr.PricePaise, Unit: unitPer(pr.Unit, p.Hindi),
-			Icon: icons[pr.CategoryID], WA: waLink(cfg.ShopWhatsApp, askText(name, pr.PricePaise, p.Hindi)),
+			Icon: productIcon(pr.NameEN, icons[pr.CategoryID]), WA: waLink(cfg.ShopWhatsApp, askText(name, pr.PricePaise, p.Hindi)),
 			Orderable: pr.PricePaise > 0 && cfg.ShopWhatsApp != ""}
 		if pr.PricePaise > 0 {
 			it.Price, it.Suffix = rupees(pr.PricePaise), unitSuffix(pr.Unit, p.Hindi)

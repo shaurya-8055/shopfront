@@ -310,6 +310,25 @@ func TestCategoryIcon(t *testing.T) {
 	}
 }
 
+func TestProductIcon(t *testing.T) {
+	for in, want := range map[string]string{
+		"Apsara Platinum Pencil": "pencil", "Linc Pentonic Ball Pen": "pen", "Camlin Geometry Box": "set-square",
+		"Scale 30 cm": "ruler", "Luxor Highlighter": "crayon", "Camlin Permanent Marker": "crayon",
+		"Spiral Notebook A5": "notepad", "Long Register 200 Pages": "notebook", "Drawing Book A4": "books",
+		"A4 Paper Sheet": "page", "Chart Paper": "page", "Stapler Pins No 10": "paperclip",
+		"Faber-Castell Eraser": "cat", "Cello Tape 1 inch": "cat",
+	} {
+		if got := productIcon(in, "cat"); got != want {
+			t.Errorf("productIcon(%q) = %q, want %q", in, got, want)
+		}
+	}
+	for _, ic := range productIconRules { // every icon a rule names must be a shipped asset
+		if _, ok := assets[ic.icon+".webp"]; !ok {
+			t.Errorf("no asset %s.webp", ic.icon)
+		}
+	}
+}
+
 func TestUnitPerAndOffPercent(t *testing.T) {
 	for _, c := range []struct {
 		unit string
