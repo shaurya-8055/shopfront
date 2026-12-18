@@ -109,6 +109,9 @@ class ProductEditViewModel @Inject constructor(private val data: ProductEditData
 
     fun edit(change: (EditForm) -> EditForm) { form = change(form) }
 
+    /** The owner chose to stay on this form after scanning another product's code. */
+    fun stayHere() { openProduct = null }
+
     /** True once the form differs from what was loaded (or from empty), or photos wait for a new product: leaving would lose them. */
     val dirty get() = !saved && (form != (original?.toForm() ?: EditForm()) || shots.isNotEmpty())
 

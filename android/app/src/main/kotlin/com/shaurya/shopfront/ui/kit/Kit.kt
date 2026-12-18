@@ -57,21 +57,31 @@ import com.shaurya.shopfront.ui.theme.Brand
 
 private tailrec fun Context.activity(): Activity? = this as? Activity ?: (this as? ContextWrapper)?.baseContext?.activity()
 
+// Screens showing now that care about the status-bar icons, oldest first. One activity, so a file-level stack is enough.
+private val barStack = mutableListOf<Pair<Any, Boolean>>()
+
 /**
- * Dark status-bar icons while this screen shows. The app's default is light icons for the blue headers;
- * screens with a white top call this so the clock and battery stay readable. The previous look comes back on leave.
+ * The status-bar icon colour while this screen shows: [dark] icons for a white top, light ones for a blue header.
+ * The most recently shown screen wins; when it leaves, the one below it takes over, whatever order they leave in.
+ * With none showing, the app default (light icons, see MainActivity) applies.
  */
 @Composable
-fun DarkStatusBarIcons() {
+fun StatusBarIcons(dark: Boolean) {
     val view = LocalView.current
-    DisposableEffect(view) {
+    DisposableEffect(view, dark) {
         val window = view.context.activity()?.window ?: return@DisposableEffect onDispose {}
         val bars = WindowCompat.getInsetsController(window, view)
-        val before = bars.isAppearanceLightStatusBars
-        bars.isAppearanceLightStatusBars = true
-        onDispose { bars.isAppearanceLightStatusBars = before }
+        val me = Any() to dark
+        fun apply() { bars.isAppearanceLightStatusBars = barStack.lastOrNull()?.second ?: false }
+        barStack += me
+        apply()
+        onDispose { barStack.remove(me); apply() }
     }
 }
+
+/** Dark status-bar icons while this white-topped screen shows. */
+@Composable
+fun DarkStatusBarIcons() = StatusBarIcons(dark = true)
 
 /** The header gradient: 160 degrees, royal to blue (top-left to bottom-right, leaning down). */
 fun Modifier.brandGradient(): Modifier = drawBehind {
@@ -166,6 +176,9 @@ fun GradientTopBar(
 /** Slim gradient strip with the shop mark and name, for the full-screen tablet screens. Takes the top and side insets itself. */
 @Composable
 fun BrandHeader(modifier: Modifier = Modifier) {
+    // Light icons on the blue strip, also when a white screen (Home) is still composed underneath.
+    // Not in GradientTopBar: under the update banner it would win and put light icons on the light banner.
+    StatusBarIcons(dark = false)
     Row(
         modifier.fillMaxWidth().brandGradient()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))

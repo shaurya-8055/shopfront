@@ -83,21 +83,26 @@ private fun unitLabel(u: SaleUnit) = when (u) {
 fun ProductEditScreen(vm: ProductEditViewModel, productId: String?, onClose: () -> Unit, onOpenProduct: (String) -> Unit) {
     LaunchedEffect(productId) { vm.load(productId) }
     LaunchedEffect(vm.saved) { if (vm.saved) onClose() }
-    LaunchedEffect(vm.openProduct) { vm.openProduct?.let(onOpenProduct) }
     var capturing by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<String?>(null) }
-    var discarding by remember { mutableStateOf(false) }
+    // Set while "Discard your changes?" shows: what to do on Discard (close, or open the scanned product).
+    var discardThen by remember { mutableStateOf<(() -> Unit)?>(null) }
+    // A scanned code that belongs to another product opens it, but typed edits are not dropped silently.
+    LaunchedEffect(vm.openProduct) {
+        vm.openProduct?.let { id -> if (vm.dirty) discardThen = { onOpenProduct(id) } else onOpenProduct(id) }
+    }
     BackHandler(enabled = capturing || scanning) { capturing = false; scanning = false }
     // Cancel and Back ask first when there are edits: one tap used to drop them all.
-    val leave = { if (vm.dirty) discarding = true else onClose() }
-    BackHandler(enabled = !capturing && !scanning && vm.dirty) { discarding = true }
-    if (discarding) {
+    val leave = { if (vm.dirty) discardThen = onClose else onClose() }
+    BackHandler(enabled = !capturing && !scanning && vm.dirty) { discardThen = onClose }
+    discardThen?.let { then ->
+        val stay = { discardThen = null; vm.stayHere() }
         AlertDialog(
-            onDismissRequest = { discarding = false },
+            onDismissRequest = stay,
             title = { Text(stringResource(R.string.owner_discard_q)) },
-            confirmButton = { Button(onClick = { discarding = false; onClose() }) { Text(stringResource(R.string.owner_discard)) } },
-            dismissButton = { TextButton(onClick = { discarding = false }) { Text(stringResource(R.string.owner_keep_editing)) } },
+            confirmButton = { Button(onClick = { discardThen = null; then() }) { Text(stringResource(R.string.owner_discard)) } },
+            dismissButton = { TextButton(onClick = stay) { Text(stringResource(R.string.owner_keep_editing)) } },
         )
     }
     if (capturing) {

@@ -433,7 +433,7 @@ private fun Filters(allCount: Int, filter: ProductFilter, onFilter: (ProductFilt
         Box {
             var open by remember { mutableStateOf(false) }
             val current = sorts.first { it.first == sort }.second
-            FilterChip("${stringResource(R.string.display_sort)}: $current", false, Modifier.testTag("sort"), trailing = Icons.Default.ArrowDropDown) { open = true }
+            FilterChip("${stringResource(R.string.display_sort)}: $current", false, Modifier.testTag("sort"), trailing = Icons.Default.ArrowDropDown, opensMenu = true) { open = true }
             DropdownMenu(open, { open = false }) {
                 sorts.forEach { (s, label) ->
                     DropdownMenuItem(
@@ -453,11 +453,13 @@ private fun FilterChip(
     on: Boolean,
     modifier: Modifier = Modifier,
     trailing: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    /** True for the sort chip: it opens a menu, it is not one of the radio-style filters. */
+    opensMenu: Boolean = false,
     onClick: () -> Unit,
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 56.dp).semantics { selected = on; role = Role.RadioButton },
+        modifier = modifier.heightIn(min = 56.dp).semantics { if (opensMenu) role = Role.DropdownList else { selected = on; role = Role.RadioButton } },
         shape = ChipShape,
         color = if (on) Brand.Blue else Color.White,
         contentColor = if (on) Color.White else Brand.Ink,
