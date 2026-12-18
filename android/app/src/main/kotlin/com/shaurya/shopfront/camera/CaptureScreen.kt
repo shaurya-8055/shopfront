@@ -32,7 +32,11 @@ import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -41,7 +45,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -55,6 +60,9 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -69,6 +77,8 @@ import androidx.lifecycle.viewModelScope
 import coil3.compose.AsyncImage
 import com.shaurya.shopfront.R
 import com.shaurya.shopfront.core.model.ProcessedShot
+import com.shaurya.shopfront.ui.kit.DarkStatusBarIcons
+import com.shaurya.shopfront.ui.theme.Brand
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -154,6 +164,7 @@ fun CaptureScreen(onDone: (List<ProcessedShot>) -> Unit, onCancel: () -> Unit, v
     // The view model outlives this screen (it belongs to the owner graph), so every way out must end the session.
     val cancel = { vm.discardAll(); onCancel() }
     BackHandler { if (vm.touchUp != null) vm.touchUp = null else cancel() }
+    DarkStatusBarIcons() // the screen's top is the plain window, not a blue header
 
     val tu = vm.touchUp
     val tuUi = tu?.let { vm.shots.getOrNull(it) }
@@ -188,7 +199,7 @@ fun CaptureScreen(onDone: (List<ProcessedShot>) -> Unit, onCancel: () -> Unit, v
                 )
                 when {
                     vm.captureError -> Text(stringResource(R.string.photo_error), color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center).padding(24.dp))
-                    model == PhotoPipeline.ModelState.Preparing -> Text(stringResource(R.string.photo_preparing), modifier = Modifier.align(Alignment.Center).padding(24.dp), color = androidx.compose.ui.graphics.Color.White)
+                    model == PhotoPipeline.ModelState.Preparing -> Text(stringResource(R.string.photo_preparing), modifier = Modifier.align(Alignment.Center).padding(24.dp), color = Color.White)
                 }
             } else {
                 Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -205,19 +216,28 @@ fun CaptureScreen(onDone: (List<ProcessedShot>) -> Unit, onCancel: () -> Unit, v
                     }
                 }
             }
+            // Labels, not buttons (tapping one did nothing): white on a dark pill so they read over any scene; the next slot is blue.
             Row(Modifier.align(Alignment.TopCenter).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 val next = retakeSlot ?: vm.shots.size.coerceAtMost(MAX_SHOTS - 1)
-                slotLabels.forEachIndexed { i, r -> FilterChip(selected = i == next, onClick = {}, label = { Text(stringResource(r)) }) }
+                slotLabels.forEachIndexed { i, r ->
+                    Surface(color = if (i == next) Brand.Blue else Color.Black.copy(alpha = 0.55f), contentColor = Color.White, shape = MaterialTheme.shapes.small) {
+                        Text(stringResource(r), Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge)
+                    }
+                }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Scrolls sideways: four 96 dp columns are wider than a 360 dp phone.
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             vm.shots.forEachIndexed { i, s ->
                 Column(Modifier.width(96.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     val file = s?.shot?.files?.get(320)
-                    Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
                         when {
-                            s == null -> CircularProgressIndicator(Modifier.size(32.dp))
-                            file != null -> AsyncImage(file, contentDescription = stringResource(slotLabels[i]), modifier = Modifier.size(96.dp))
+                            s == null -> {
+                                val busy = stringResource(R.string.photo_processing)
+                                CircularProgressIndicator(Modifier.size(32.dp).semantics { contentDescription = busy })
+                            }
+                            file != null -> AsyncImage(file, contentDescription = stringResource(slotLabels[i]), modifier = Modifier.size(72.dp))
                             else -> Text(stringResource(R.string.photo_error))
                         }
                     }
@@ -226,8 +246,13 @@ fun CaptureScreen(onDone: (List<ProcessedShot>) -> Unit, onCancel: () -> Unit, v
                         Text(stringResource(msg), style = MaterialTheme.typography.labelSmall)
                     }
                     if (s != null) {
-                        if (s.session != null) OutlinedButton(onClick = { vm.touchUp = i }) { Text(stringResource(R.string.photo_touch_up), style = MaterialTheme.typography.labelSmall) }
-                        OutlinedButton(onClick = { retakeSlot = i }) { Text(stringResource(R.string.photo_retake), style = MaterialTheme.typography.labelSmall) }
+                        val slim = PaddingValues(horizontal = 4.dp) // the default 24 dp padding left the label ~48 dp and Hindi wrapped
+                        if (s.session != null) TextButton(onClick = { vm.touchUp = i }, Modifier.heightIn(min = 48.dp), contentPadding = slim) {
+                            Text(stringResource(R.string.photo_touch_up), style = MaterialTheme.typography.labelSmall)
+                        }
+                        TextButton(onClick = { retakeSlot = i }, Modifier.heightIn(min = 48.dp), contentPadding = slim) {
+                            Text(stringResource(R.string.photo_retake), style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                 }
             }

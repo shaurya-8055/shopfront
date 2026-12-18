@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -30,15 +31,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.shaurya.shopfront.R
+import com.shaurya.shopfront.ui.theme.Brand
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -110,7 +113,7 @@ fun TouchUpScreen(original: Bitmap, mask: ByteArray, onApply: (ByteArray) -> Uni
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
         Box(
-            Modifier.weight(1f).fillMaxWidth().background(Color(0xFFE0E0E0)).onSizeChanged { box = it }
+            Modifier.weight(1f).fillMaxWidth().background(Brand.Line).onSizeChanged { box = it }
                 .pointerInput(erase, radius, scale) {
                     detectDragGestures(
                         onDragStart = { w.editor.beginStroke(); dab(it) },
@@ -136,8 +139,9 @@ fun TouchUpScreen(original: Bitmap, mask: ByteArray, onApply: (ByteArray) -> Uni
                 enabled = redraw >= 0 && w.editor.canUndo(),
             ) { Text(stringResource(R.string.photo_undo)) }
         }
-        Text(stringResource(R.string.photo_brush_size))
-        Slider(value = brush, onValueChange = { brush = it }, valueRange = 0.01f..0.15f)
+        val brushLabel = stringResource(R.string.photo_brush_size)
+        Text(brushLabel)
+        Slider(value = brush, onValueChange = { brush = it }, valueRange = 0.01f..0.15f, modifier = Modifier.semantics { contentDescription = brushLabel })
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.photo_cancel)) }
             Button(
@@ -153,7 +157,9 @@ fun TouchUpScreen(original: Bitmap, mask: ByteArray, onApply: (ByteArray) -> Uni
                     }
                 },
                 modifier = Modifier.weight(1f),
-            ) { Text(stringResource(R.string.photo_apply)) }
+            ) {
+                if (applying) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.photo_apply))
+            }
         }
     }
 }
