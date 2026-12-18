@@ -84,8 +84,8 @@ const sheets = {
   cart: wa && (() => {
     if (!cart.length) return [h("p", { class: "empty" }, L.empty)];
     const t = totals(cart), del = mode == "delivery";
-    const pv = h("div", { class: "pv" }), why = h("p", { class: "note err", role: "status" });
-    const send = h("a", { class: "send", onclick: (e) => {
+    const pv = h("div", { class: "pv" }), why = h("p", { class: "note err", id: "send-why" });
+    const send = h("a", { class: "send", "aria-describedby": "send-why", onclick: (e) => {
       if (!canSend(cart, mode, prof.address)) return e.preventDefault();
       put(KO, C.pushOrder(orders(), { at: Date.now(), lines: cart, totalPaise: t.paise, mode, address: del ? prof.address : "" }));
       cart = []; put(KC, cart);
@@ -204,21 +204,26 @@ paint();
 // phone categories sheet (#cats, shown by CSS :target): a modal while open; ×, the shade and Escape
 // close it without adding a history entry, so Back doesn't reopen it
 const cats = $("#cats"), phone = matchMedia("(max-width: 899px)");
-let catsPushed = false;
+let catsPushed = false, catsWas = false, catsBack;
 const catsOpen = () => location.hash == "#cats" && phone.matches;
 const closeCats = () => (catsPushed ? history.back() : location.replace("#_"));
 function catsRoute(ev) {
   const open = catsOpen();
-  if (open) catsPushed = !!ev;
+  if (open && !catsWas) catsPushed = !!ev?.type?.startsWith("hash");
   for (const [k, v] of [["role", "dialog"], ["aria-modal", "true"]]) open ? cats.setAttribute(k, v) : cats.removeAttribute(k);
   for (const e of [$(".hd"), $("main"), $("footer"), $(".bn")]) if (e) e.inert = open || !!cur;
   document.documentElement.classList.toggle("lock", open || !!cur);
-  if (open) cats.focus();
+  if (open && !catsWas) cats.focus();
+  else if (!open && catsWas && !cur) catsBack?.focus(); // back to the link that opened it
+  catsWas = open;
 }
 for (const a of $$(".cats .x, .shade")) a.addEventListener("click", (e) => { if (catsOpen()) { e.preventDefault(); closeCats(); } });
+// the opener is recorded on click: by hashchange the browser has already moved focus to the #cats target
+for (const a of $$('a[href="#cats"]')) a.addEventListener("click", () => (catsBack = a));
 
 addEventListener("hashchange", route);
 addEventListener("hashchange", catsRoute);
+phone.addEventListener("change", () => catsRoute()); // rotating a tablet past 900px must not leave the page locked
 addEventListener("keydown", (e) => e.key == "Escape" && (cur ? close() : catsOpen() && closeCats()));
 route();
 catsRoute();
