@@ -7,27 +7,33 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shaurya.shopfront.R
+import com.shaurya.shopfront.owner.edit.ToggleRow
+import com.shaurya.shopfront.ui.kit.GradientTopBar
 import com.shaurya.shopfront.core.model.DisplayStyle
 import com.shaurya.shopfront.data.CatalogRepository
 import com.shaurya.shopfront.data.db.CatalogDao
@@ -81,8 +87,13 @@ fun CategoryEditScreen(vm: CategoryEditViewModel, categoryId: String?, onClose: 
     LaunchedEffect(categoryId) { vm.load(categoryId) }
     LaunchedEffect(vm.saved) { if (vm.saved) onClose() }
     Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(if (categoryId == null) R.string.owner_cat_title_new else R.string.owner_cat_title_edit), style = MaterialTheme.typography.headlineMedium)
+      Column {
+        GradientTopBar(stringResource(if (categoryId == null) R.string.owner_cat_title_new else R.string.owner_cat_title_edit))
+        // Scrolls, so Save and Cancel stay reachable above the keyboard on a short phone.
+        Column(
+            Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             OutlinedTextField(vm.name, { vm.name = it }, singleLine = true, label = { Text(stringResource(R.string.owner_name)) }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(vm.nameHi, { vm.nameHi = it }, singleLine = true, label = { Text(stringResource(R.string.owner_name_hi)) }, modifier = Modifier.fillMaxWidth())
             Text(stringResource(R.string.owner_cat_style), style = MaterialTheme.typography.labelLarge)
@@ -90,14 +101,12 @@ fun CategoryEditScreen(vm: CategoryEditViewModel, categoryId: String?, onClose: 
                 FilterChip(vm.style == DisplayStyle.TILES, { vm.style = DisplayStyle.TILES }, label = { Text(stringResource(R.string.owner_style_tiles)) })
                 FilterChip(vm.style == DisplayStyle.PRICE_LIST, { vm.style = DisplayStyle.PRICE_LIST }, label = { Text(stringResource(R.string.owner_style_list)) })
             }
-            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.owner_hide), Modifier.weight(1f))
-                Switch(vm.hidden, { vm.hidden = it })
-            }
+            ToggleRow(R.string.owner_hide, vm.hidden) { vm.hidden = it }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(stringResource(R.string.owner_cancel)) }
                 Button(onClick = vm::save, enabled = vm.canSave, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(stringResource(R.string.owner_save)) }
             }
         }
+      }
     }
 }

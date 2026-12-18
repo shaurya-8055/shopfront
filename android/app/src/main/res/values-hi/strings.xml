@@ -102,6 +102,13 @@
     <string name="owner_add_photos">फ़ोटो जोड़ें</string>
     <string name="owner_photo_remove">हटाएँ</string>
     <string name="owner_photo_remove_q">फ़ोटो हटाएँ?</string>
+    <string name="owner_photo_n">%2$d में से फ़ोटो %1$d</string>
+    <string name="owner_photo_remove_n">फ़ोटो %1$d हटाएँ</string>
+    <string name="owner_discard_q">आपके बदलाव हटा दें?</string>
+    <string name="owner_discard">हटा दें</string>
+    <string name="owner_keep_editing">बदलाव जारी रखें</string>
+    <string name="owner_catalog_empty">यहाँ अभी कोई सामान नहीं है। जोड़ने के लिए \"सामान जोड़ें\" दबाएँ।</string>
+    <string name="owner_catalog_no_match">\"%1$s\" से मिलता कोई सामान नहीं।</string>
     <string name="owner_save">सेव करें</string>
     <string name="owner_cancel">रद्द करें</string>
     <string name="owner_back">वापस</string>
@@ -143,7 +150,7 @@
     <string name="attention_validation_field">सर्वर ने इस बदलाव में \"%1$s\" की वैल्यू नहीं मानी।</string>
     <string name="attention_deleted">किसी ने यह सामान हटा दिया है।</string>
     <string name="attention_not_found">यह चीज़ अब सर्वर पर नहीं है।</string>
-    <string name="attention_generic">सर्वर ने यह बदलाव नहीं माना (%1$s)।</string>
+    <string name="attention_generic">सर्वर ने यह बदलाव नहीं माना।</string>
     <string name="attention_discard">मेरा बदलाव हटाएँ</string>
     <string name="attention_retry">दोबारा भेजें</string>
     <string name="attention_failed">पूरा नहीं हो सका। इंटरनेट देखकर दोबारा कोशिश करें।</string>
@@ -192,6 +199,14 @@
     <string name="admin_user_make_admin">एडमिन बनाएँ</string>
     <string name="admin_user_make_owner">ओनर बनाएँ</string>
     <string name="admin_user_line">%1$s (%2$s, %3$s)</string>
+    <string name="admin_role_owner">ओनर</string>
+    <string name="admin_role_admin">एडमिन</string>
+    <string name="admin_status_pending">मंज़ूरी का इंतज़ार</string>
+    <string name="admin_status_active">चालू</string>
+    <string name="admin_status_disabled">बंद</string>
+    <string name="admin_user_disable_q">%1$s को बंद करें? जब तक आप फिर से चालू नहीं करते, वे साइन इन नहीं कर पाएँगे।</string>
+    <string name="admin_user_make_admin_q">%1$s को एडमिन बनाएँ? एडमिन एक साथ कई दाम बदल सकते हैं, लोगों को मंज़ूर या बंद कर सकते हैं और टैबलेट जोड़ सकते हैं।</string>
+    <string name="admin_confirm_yes">हाँ</string>
     <string name="admin_pair_title">टैबलेट जोड़ें</string>
     <string name="admin_pair_name">टैबलेट का नाम</string>
     <string name="admin_pair_pin">6 अंकों का PIN</string>
@@ -205,6 +220,7 @@
     <string name="admin_pair_revoked">हटाया गया</string>
     <string name="admin_pair_seen">आखिरी बार %1$s</string>
     <string name="admin_pair_never">कभी नहीं दिखा</string>
+    <string name="admin_pair_none">अभी कोई टैबलेट नहीं जुड़ा।</string>
     <string name="admin_stats_top">इस हफ़्ते के टॉप सामान</string>
     <string name="admin_stats_none">अभी कोई टैप नहीं।</string>
     <string name="admin_stats_taps">%1$d टैप</string>

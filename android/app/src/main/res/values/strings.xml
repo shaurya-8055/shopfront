@@ -102,6 +102,13 @@
     <string name="owner_add_photos">Add photos</string>
     <string name="owner_photo_remove">Remove</string>
     <string name="owner_photo_remove_q">Remove this photo?</string>
+    <string name="owner_photo_n">Photo %1$d of %2$d</string>
+    <string name="owner_photo_remove_n">Remove photo %1$d</string>
+    <string name="owner_discard_q">Discard your changes?</string>
+    <string name="owner_discard">Discard</string>
+    <string name="owner_keep_editing">Keep editing</string>
+    <string name="owner_catalog_empty">No products here yet. Tap Add product to add one.</string>
+    <string name="owner_catalog_no_match">No product matches \"%1$s\".</string>
     <string name="owner_save">Save</string>
     <string name="owner_cancel">Cancel</string>
     <string name="owner_back">Back</string>
@@ -143,7 +150,7 @@
     <string name="attention_validation_field">The server refused the \"%1$s\" value in this change.</string>
     <string name="attention_deleted">Someone deleted this product.</string>
     <string name="attention_not_found">This item no longer exists on the server.</string>
-    <string name="attention_generic">The server refused this change (%1$s).</string>
+    <string name="attention_generic">The server refused this change.</string>
     <string name="attention_discard">Discard my change</string>
     <string name="attention_retry">Retry</string>
     <string name="attention_failed">Could not finish. Check the internet and try again.</string>
@@ -192,6 +199,14 @@
     <string name="admin_user_make_admin">Make admin</string>
     <string name="admin_user_make_owner">Make owner</string>
     <string name="admin_user_line">%1$s (%2$s, %3$s)</string>
+    <string name="admin_role_owner">owner</string>
+    <string name="admin_role_admin">admin</string>
+    <string name="admin_status_pending">waiting for approval</string>
+    <string name="admin_status_active">active</string>
+    <string name="admin_status_disabled">disabled</string>
+    <string name="admin_user_disable_q">Disable %1$s? They will not be able to sign in until you enable them again.</string>
+    <string name="admin_user_make_admin_q">Make %1$s an admin? Admins can change prices in bulk, approve or disable people and pair tablets.</string>
+    <string name="admin_confirm_yes">Yes</string>
     <string name="admin_pair_title">Pair a tablet</string>
     <string name="admin_pair_name">Tablet name</string>
     <string name="admin_pair_pin">6-digit PIN</string>
@@ -205,6 +220,7 @@
     <string name="admin_pair_revoked">Removed</string>
     <string name="admin_pair_seen">last seen %1$s</string>
     <string name="admin_pair_never">never seen</string>
+    <string name="admin_pair_none">No tablets paired yet.</string>
     <string name="admin_stats_top">Top products this week</string>
     <string name="admin_stats_none">No taps yet.</string>
     <string name="admin_stats_taps">%1$d taps</string>

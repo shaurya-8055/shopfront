@@ -74,6 +74,27 @@ class ProductEditViewModelTest {
 
     private fun vm(f: Fake, id: String? = null) = ProductEditViewModel(f).also { it.load(id) }
 
+    @Test fun dirtyOnlyWhenTheFormDiffersFromWhatWasLoaded() {
+        val v = vm(Fake(existing = product()), "P1")
+        assertFalse(v.dirty) // loaded and untouched: Back leaves without asking
+        v.edit { it.copy(name = "Gel pen") }
+        assertTrue(v.dirty)
+        v.edit { it.copy(name = "Pen") }
+        assertFalse(v.dirty) // typed back to the original
+    }
+
+    @Test fun aNewProductIsDirtyOnceTypedIntoOrGivenPhotosAndCleanAfterSave() {
+        val withPhoto = vm(Fake())
+        assertFalse(withPhoto.dirty)
+        withPhoto.onShots(listOf(shot()))
+        assertTrue(withPhoto.dirty) // the photo would be lost
+        val v = vm(Fake())
+        v.edit { it.copy(name = "Pen", categoryId = "c1", price = "5") }
+        assertTrue(v.dirty)
+        v.save()
+        assertFalse(v.dirty) // saved: closing must not ask
+    }
+
     @Test fun saveIsDisabledUntilNameCategoryAndPriceAreSet() {
         val v = vm(Fake())
         assertFalse(v.canSave)

@@ -64,6 +64,8 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import coil3.compose.AsyncImage
 import com.shaurya.shopfront.R
+import androidx.paging.LoadState
+import com.shaurya.shopfront.ui.kit.EmptyOrLoading
 import com.shaurya.shopfront.core.formatWhen
 import com.shaurya.shopfront.core.model.Money
 import com.shaurya.shopfront.core.model.SaleUnit
@@ -109,7 +111,7 @@ fun CatalogScreen(
                                 .semantics { contentDescription = desc },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Box(Modifier.size(28.dp).clip(CircleShape).background(Brand.Coral), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(28.dp).clip(CircleShape).background(Brand.CoralDeep), contentAlignment = Alignment.Center) {
                                 Text(badge.toString(), color = Color.White, style = MaterialTheme.typography.labelLarge)
                             }
                         }
@@ -126,7 +128,7 @@ fun CatalogScreen(
                 query, { vm.query.value = it }, singleLine = true,
                 label = { Text(stringResource(R.string.owner_search)) },
                 shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.White, unfocusedContainerColor = Color.White, unfocusedBorderColor = Brand.Line),
+                colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.White, unfocusedContainerColor = Color.White), // border: the theme's outline (3:1)
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
             )
             LazyRow(Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp)) {
@@ -137,7 +139,14 @@ fun CatalogScreen(
                 item { OutlinedButton(onClick = { onCategory(null) }) { Text(stringResource(R.string.owner_new_category)) } }
                 if (selected != null) item { OutlinedButton(onClick = { onCategory(selected) }) { Text(stringResource(R.string.owner_edit_category)) } }
             }
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // 88 dp at the bottom: the last row's price stays clear of the Add product button.
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 88.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (items.itemCount == 0) item {
+                    EmptyOrLoading(
+                        loading = items.loadState.refresh is LoadState.Loading,
+                        emptyText = if (query.isNotBlank()) stringResource(R.string.owner_catalog_no_match, query) else stringResource(R.string.owner_catalog_empty),
+                    )
+                }
                 items(items.itemCount, key = items.itemKey { it.product.id }) { i ->
                     items[i]?.let { row ->
                         ProductRow(row, names[row.product.categoryId], isHindi()) { pricing = row.product }

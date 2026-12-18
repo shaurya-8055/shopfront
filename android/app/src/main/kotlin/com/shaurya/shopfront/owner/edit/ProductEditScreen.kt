@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -51,6 +53,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -82,7 +87,19 @@ fun ProductEditScreen(vm: ProductEditViewModel, productId: String?, onClose: () 
     var capturing by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<String?>(null) }
+    var discarding by remember { mutableStateOf(false) }
     BackHandler(enabled = capturing || scanning) { capturing = false; scanning = false }
+    // Cancel and Back ask first when there are edits: one tap used to drop them all.
+    val leave = { if (vm.dirty) discarding = true else onClose() }
+    BackHandler(enabled = !capturing && !scanning && vm.dirty) { discarding = true }
+    if (discarding) {
+        AlertDialog(
+            onDismissRequest = { discarding = false },
+            title = { Text(stringResource(R.string.owner_discard_q)) },
+            confirmButton = { Button(onClick = { discarding = false; onClose() }) { Text(stringResource(R.string.owner_discard)) } },
+            dismissButton = { TextButton(onClick = { discarding = false }) { Text(stringResource(R.string.owner_keep_editing)) } },
+        )
+    }
     if (capturing) {
         CaptureScreen(onDone = { vm.onShots(it); capturing = false }, onCancel = { capturing = false })
         return
@@ -109,7 +126,7 @@ fun ProductEditScreen(vm: ProductEditViewModel, productId: String?, onClose: () 
                     .padding(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(stringResource(R.string.owner_cancel)) }
+                OutlinedButton(onClick = leave, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(stringResource(R.string.owner_cancel)) }
                 Button(onClick = vm::save, enabled = vm.canSave, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(stringResource(R.string.owner_save)) }
             }
         },
@@ -154,10 +171,12 @@ fun ProductEditScreen(vm: ProductEditViewModel, productId: String?, onClose: () 
                 val have = if (vm.isNew) vm.pendingShots else vm.photos.size
                 Text(stringResource(R.string.owner_photos_count, have), style = MaterialTheme.typography.labelLarge)
                 if (vm.photos.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(vm.photos, key = { it.id }) {
+                    itemsIndexed(vm.photos, key = { _, ph -> ph.id }) { i, ph ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            AsyncImage(photoModel(context, it.shaThumb), null, Modifier.size(72.dp).clip(RoundedCornerShape(13.dp)))
-                            TextButton(onClick = { removing = it.id }) { Text(stringResource(R.string.owner_photo_remove)) }
+                            val n = i + 1
+                            AsyncImage(photoModel(context, ph.shaThumb), stringResource(R.string.owner_photo_n, n, vm.photos.size), Modifier.size(72.dp).clip(RoundedCornerShape(13.dp)))
+                            val removeDesc = stringResource(R.string.owner_photo_remove_n, n) // four plain "Remove"s told TalkBack users nothing
+                            TextButton(onClick = { removing = ph.id }, Modifier.semantics { contentDescription = removeDesc }) { Text(stringResource(R.string.owner_photo_remove)) }
                         }
                     }
                 }
@@ -191,9 +210,13 @@ private fun EditCard(title: Int, content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 internal fun ToggleRow(label: Int, value: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+    // The whole row is the switch: the label is the big target, and TalkBack reads one node.
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(value, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(stringResource(label), Modifier.weight(1f))
-        Switch(value, onChange)
+        Switch(value, null)
     }
 }
 

@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shaurya.shopfront.R
+import com.shaurya.shopfront.ui.kit.EmptyOrLoading
 import com.shaurya.shopfront.data.db.CutoutMetricEntity
 import com.shaurya.shopfront.data.db.MiscDao
 import com.shaurya.shopfront.data.net.Api
@@ -81,6 +82,7 @@ fun StatsScreen(vm: StatsViewModel, onBack: () -> Unit) {
             }
             item { Text(stringResource(R.string.admin_stats_top), Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleMedium) }
             val top = vm.top
+            if (top == null && vm.error == null) item { EmptyOrLoading(loading = true, emptyText = "") }
             if (top != null && top.isEmpty()) item { Text(stringResource(R.string.admin_stats_none)) }
             items(top.orEmpty(), key = { it.productId }) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {

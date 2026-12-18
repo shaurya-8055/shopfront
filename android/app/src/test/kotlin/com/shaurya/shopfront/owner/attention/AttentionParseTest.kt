@@ -24,6 +24,12 @@ class AttentionParseTest {
         assertNull(priceConflict(row("price_conflict", """{"changed_by":"Papa"}""")))
     }
 
+    @Test fun serverFieldNamesMapToFormLabelsAndUnknownOnesToNone() {
+        assertEquals(com.shaurya.shopfront.R.string.owner_price, fieldLabel("price_paise"))
+        assertEquals(com.shaurya.shopfront.R.string.owner_barcode, fieldLabel("barcode"))
+        assertNull(fieldLabel("sha_thumb")) // never shown raw: the screen says "a value" instead
+    }
+
     @Test fun validationFieldIsReadWhenPresent() {
         assertEquals("barcode", validationField(row("validation", """{"field":"barcode"}""")))
         assertNull(validationField(row("validation", "bad request")))

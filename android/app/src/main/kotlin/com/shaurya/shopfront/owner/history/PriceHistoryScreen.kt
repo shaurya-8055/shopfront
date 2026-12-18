@@ -5,7 +5,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -24,6 +28,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.shaurya.shopfront.R
+import com.shaurya.shopfront.ui.kit.GradientTopBar
 import com.shaurya.shopfront.core.formatWhen
 import com.shaurya.shopfront.core.model.Money
 import com.shaurya.shopfront.core.model.SaleUnit
@@ -67,25 +72,31 @@ fun PriceHistoryScreen(vm: PriceHistoryViewModel, productId: String, onBack: () 
     LaunchedEffect(productId) { vm.load(productId) }
     val state by vm.state.collectAsStateWithLifecycle()
     Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.price_history_title), style = MaterialTheme.typography.headlineMedium)
+      Column {
+        GradientTopBar(stringResource(R.string.price_history_title))
+        Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when (val s = state) {
                 HistoryState.Loading -> CircularProgressIndicator()
                 HistoryState.Offline, HistoryState.Failed -> {
                     Text(stringResource(if (s == HistoryState.Offline) R.string.price_history_offline else R.string.price_history_failed))
                     Button(onClick = { vm.load(productId) }) { Text(stringResource(R.string.price_retry)) }
                 }
-                is HistoryState.Loaded -> if (s.rows.isEmpty()) Text(stringResource(R.string.price_history_empty)) else LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                is HistoryState.Loaded -> if (s.rows.isEmpty()) Text(stringResource(R.string.price_history_empty)) else LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(s.rows, key = { it.id }) { r ->
                         val new = Money.format(r.newPaise, SaleUnit.PIECE, false)
                         val line = r.oldPaise?.let { stringResource(R.string.price_history_change, Money.format(it, SaleUnit.PIECE, false), new) }
                             ?: stringResource(R.string.price_history_start, new)
-                        Text(line, style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(R.string.price_history_by, r.changedByName ?: "", formatWhen(r.changedAt)), style = MaterialTheme.typography.bodyMedium)
+                        // One group per change, so the gap between entries is the only gap that shows.
+                        Column {
+                            Text(line, style = MaterialTheme.typography.titleMedium)
+                            val at = formatWhen(r.changedAt)
+                            Text(r.changedByName?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.price_history_by, it, at) } ?: at, style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
                 }
             }
             OutlinedButton(onClick = onBack, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.owner_back)) }
         }
+      }
     }
 }

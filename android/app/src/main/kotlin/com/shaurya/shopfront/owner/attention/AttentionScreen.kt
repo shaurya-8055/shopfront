@@ -7,7 +7,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -31,6 +35,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.shaurya.shopfront.R
+import com.shaurya.shopfront.ui.kit.GradientTopBar
 import com.shaurya.shopfront.core.formatWhen
 import com.shaurya.shopfront.core.model.Money
 import com.shaurya.shopfront.core.model.SaleUnit
@@ -107,23 +112,28 @@ fun AttentionScreen(vm: AttentionViewModel, onBack: () -> Unit) {
     LaunchedEffect(Unit) { vm.refreshForeign() }
 
     Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.attention_title), style = MaterialTheme.typography.headlineMedium)
-            if (failed) Text(stringResource(R.string.attention_failed), color = MaterialTheme.colorScheme.error)
-            if (foreign > 0) Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.attention_foreign, foreign))
-                    OutlinedButton(onClick = { confirmForeign = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.attention_discard_foreign))
+      Column {
+        GradientTopBar(stringResource(R.string.attention_title))
+        Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Notes and the foreign card scroll with the list, so large type never pushes Back off screen.
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (failed) item { Text(stringResource(R.string.attention_failed), color = MaterialTheme.colorScheme.error) }
+                if (foreign > 0) item {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.attention_foreign, foreign))
+                            OutlinedButton(onClick = { confirmForeign = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text(stringResource(R.string.attention_discard_foreign))
+                            }
+                        }
                     }
                 }
-            }
-            if (rows.isEmpty() && foreign == 0) Text(stringResource(R.string.attention_empty))
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (rows.isEmpty() && foreign == 0) item { Text(stringResource(R.string.attention_empty)) }
                 items(rows, key = { it.entry.opId }) { AttentionCard(it, vm) }
             }
             OutlinedButton(onClick = onBack, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.owner_back)) }
         }
+      }
     }
     if (confirmForeign) AlertDialog(
         onDismissRequest = { confirmForeign = false },
@@ -134,6 +144,20 @@ fun AttentionScreen(vm: AttentionViewModel, onBack: () -> Unit) {
 }
 
 private val PIECE = SaleUnit.PIECE
+
+/** The edit-form label for a field the server named, or null for one the owner never sees. */
+internal fun fieldLabel(field: String): Int? = when (field) {
+    "name_en", "name" -> R.string.owner_name
+    "name_hi" -> R.string.owner_name_hi
+    "category_id" -> R.string.owner_category
+    "price_paise", "new_paise" -> R.string.owner_price
+    "mrp_paise" -> R.string.owner_mrp
+    "pack_size" -> R.string.owner_pack_size
+    "stock_qty" -> R.string.owner_stock
+    "search_aliases" -> R.string.owner_aliases
+    "barcode" -> R.string.owner_barcode
+    else -> null
+}
 
 @Composable
 private fun AttentionCard(row: AttentionRow, vm: AttentionViewModel) {
@@ -159,10 +183,12 @@ private fun AttentionCard(row: AttentionRow, vm: AttentionViewModel) {
                 Text(
                     when (a.reason) {
                         "duplicate_barcode" -> stringResource(R.string.attention_duplicate_barcode)
-                        "validation" -> validationField(a)?.let { stringResource(R.string.attention_validation_field, it) } ?: stringResource(R.string.attention_validation)
+                        // Field names and reason codes are the server's words: name the form field, or say it plainly.
+                        "validation" -> validationField(a)?.let(::fieldLabel)?.let { stringResource(R.string.attention_validation_field, stringResource(it)) }
+                            ?: stringResource(R.string.attention_validation)
                         "deleted" -> stringResource(R.string.attention_deleted)
                         "not_found" -> stringResource(R.string.attention_not_found)
-                        else -> stringResource(R.string.attention_generic, a.reason)
+                        else -> stringResource(R.string.attention_generic)
                     },
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

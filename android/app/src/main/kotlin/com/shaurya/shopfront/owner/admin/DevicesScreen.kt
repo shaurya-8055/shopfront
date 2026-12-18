@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -38,6 +40,7 @@ import androidx.lifecycle.viewModelScope
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import com.shaurya.shopfront.R
+import com.shaurya.shopfront.ui.kit.EmptyOrLoading
 import com.shaurya.shopfront.core.formatWhen
 import com.shaurya.shopfront.data.net.Api
 import com.shaurya.shopfront.data.net.ApiResult
@@ -60,6 +63,8 @@ class DevicesViewModel @Inject constructor(private val api: Api) : ViewModel() {
     var code by mutableStateOf<PairingCodeDto?>(null); private set
     var devices by mutableStateOf<List<DeviceDto>?>(null); private set
     var error by mutableStateOf<AdminErr?>(null); private set
+    /** True while a code is being made: the button waits, so repeated taps send one request. */
+    var busy by mutableStateOf(false); private set
     private val keys = IntentKeys()
     private var last: (() -> Unit)? = null
 
@@ -82,11 +87,12 @@ class DevicesViewModel @Inject constructor(private val api: Api) : ViewModel() {
     fun retry() { last?.invoke() }
 
     fun makeCode() {
-        if (!canMake) return
+        if (!canMake || busy) return
         last = ::makeCode
         val intent = "pair|$name|$pin" // editing the name or PIN is a new intent, so a new key
+        busy = true
         viewModelScope.launch {
-            val r = call { api.createPairingCode(keys.keyFor(intent), PairingBody(name.trim(), pin)) }
+            val r = try { call { api.createPairingCode(keys.keyFor(intent), PairingBody(name.trim(), pin)) } } finally { busy = false }
             error = r.err()
             if (r !is ApiResult.Network) keys.done(intent)
             if (r is ApiResult.Ok) { code = r.value; pin = ""; pin2 = "" }
@@ -133,7 +139,11 @@ fun DevicesScreen(vm: DevicesViewModel, onBack: () -> Unit) {
                 if (c == null) PairForm(vm) else PairCode(c, vm::newCode)
             }
             item { Text(stringResource(R.string.admin_pair_devices), style = MaterialTheme.typography.titleMedium) }
-            items(vm.devices.orEmpty(), key = { it.id }) { d ->
+            val devices = vm.devices
+            if (devices.isNullOrEmpty() && vm.error == null) item {
+                EmptyOrLoading(loading = devices == null, emptyText = stringResource(R.string.admin_pair_none))
+            }
+            items(devices.orEmpty(), key = { it.id }) { d ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
                         Text(d.name)
@@ -162,7 +172,9 @@ private fun PairForm(vm: DevicesViewModel) {
         OutlinedTextField(vm.pin2, vm::onPin2, label = { Text(stringResource(R.string.admin_pair_pin2)) }, singleLine = true,
             keyboardOptions = num, visualTransformation = PasswordVisualTransformation(), isError = vm.mismatch,
             supportingText = { if (vm.mismatch) Text(stringResource(R.string.admin_pair_mismatch)) }, modifier = Modifier.fillMaxWidth())
-        Button(onClick = vm::makeCode, enabled = vm.canMake) { Text(stringResource(R.string.admin_pair_make)) }
+        Button(onClick = vm::makeCode, enabled = vm.canMake && !vm.busy) {
+            if (vm.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.admin_pair_make))
+        }
     }
 }
 
@@ -173,7 +185,8 @@ private fun PairCode(c: PairingCodeDto, onNew: () -> Unit) {
     val bmp = remember(c) { qrBitmap(c.qrPayload).asImageBitmap() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (left > 0) {
-            Image(bmp, stringResource(R.string.admin_pair_qr_desc), Modifier.size(280.dp))
+            // Sharp module edges (no smoothing) scan more reliably on the tablet's camera.
+            Image(bmp, stringResource(R.string.admin_pair_qr_desc), Modifier.size(280.dp), filterQuality = FilterQuality.None)
             Text(stringResource(R.string.admin_pair_scan, mmss(left)))
         } else {
             Text(stringResource(R.string.admin_pair_expired), color = MaterialTheme.colorScheme.error)

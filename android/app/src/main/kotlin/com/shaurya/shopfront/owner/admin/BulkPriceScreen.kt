@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shaurya.shopfront.R
 import com.shaurya.shopfront.core.formatWhen
 import com.shaurya.shopfront.core.model.Money
+import com.shaurya.shopfront.core.model.SaleUnit
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -45,7 +46,7 @@ fun BulkPriceScreen(vm: BulkPriceViewModel, onBack: () -> Unit) {
                 }
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { // wraps at large font scales instead of running off screen
                     FilterChip(vm.mode == ADD_RUPEES, { vm.pickMode(ADD_RUPEES) }, { Text(stringResource(R.string.admin_bulk_mode_rupees)) })
                     FilterChip(vm.mode == ADD_PERCENT, { vm.pickMode(ADD_PERCENT) }, { Text(stringResource(R.string.admin_bulk_mode_percent)) })
                 }
@@ -59,7 +60,7 @@ fun BulkPriceScreen(vm: BulkPriceViewModel, onBack: () -> Unit) {
             }
             item { Text(stringResource(R.string.admin_bulk_round), style = MaterialTheme.typography.titleSmall) }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(100, 500, 1000).forEach { r ->
                         FilterChip(vm.roundTo == r, { vm.pickRound(r) }, { Text(stringResource(R.string.admin_bulk_round_n, r / 100)) })
                     }
@@ -85,7 +86,7 @@ fun BulkPriceScreen(vm: BulkPriceViewModel, onBack: () -> Unit) {
                     )
                 }
                 items(lines, key = { it.productId }) {
-                    Text(stringResource(R.string.admin_bulk_line, it.name, "₹" + Money.plain(it.oldPaise), "₹" + Money.plain(it.newPaise)))
+                    Text(stringResource(R.string.admin_bulk_line, it.name, Money.format(it.oldPaise, SaleUnit.PIECE, false), Money.format(it.newPaise, SaleUnit.PIECE, false)))
                 }
                 item { Button(onClick = vm::confirm, enabled = vm.canConfirm && lines.isNotEmpty()) { Text(stringResource(R.string.admin_bulk_confirm)) } }
             }

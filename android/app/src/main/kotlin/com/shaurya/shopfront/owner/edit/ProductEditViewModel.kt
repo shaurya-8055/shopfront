@@ -109,6 +109,9 @@ class ProductEditViewModel @Inject constructor(private val data: ProductEditData
 
     fun edit(change: (EditForm) -> EditForm) { form = change(form) }
 
+    /** True once the form differs from what was loaded (or from empty), or photos wait for a new product: leaving would lose them. */
+    val dirty get() = !saved && (form != (original?.toForm() ?: EditForm()) || shots.isNotEmpty())
+
     private val priceOk get() = Money.parse(form.price) != null
     private val mrpOk get() = form.mrp.isBlank() || Money.parse(form.mrp) != null
     private val stockOk get() = form.stock.isBlank() || form.stock.trim().toIntOrNull()?.let { it >= 0 } == true
