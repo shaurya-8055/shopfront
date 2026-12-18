@@ -1,6 +1,14 @@
 package com.shaurya.shopfront.update
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -36,6 +45,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shaurya.shopfront.R
+import com.shaurya.shopfront.ui.kit.DarkStatusBarIcons
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -107,14 +117,22 @@ fun UpdateHost(vm: UpdateViewModel = hiltViewModel(), content: @Composable () ->
         } else UpdateWorker.checkNow(ctx)
     }
     val note: @Composable () -> Unit = {
-        message?.let { Text(stringResource(it) + (detail?.let { d -> ": $d" } ?: ""), Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
+        message?.let {
+            val failed = it == R.string.update_install_failed || it == R.string.update_failed
+            Text(
+                stringResource(it) + (detail?.let { d -> ": $d" } ?: ""),
+                Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                color = if (failed) MaterialTheme.colorScheme.error else Color.Unspecified,
+            )
+        }
     }
     when (decision) {
         Decision.Required -> UpdateRequiredScreen(busy, onUpdate, note)
         Decision.Optional -> Column {
             UpdateBanner(busy, onUpdate)
             note()
-            content()
+            // The banner already covers the status bar: the screen below must not pad for it again.
+            Box(Modifier.consumeWindowInsets(WindowInsets.statusBars)) { content() }
         }
         Decision.None -> content()
     }
@@ -122,9 +140,12 @@ fun UpdateHost(vm: UpdateViewModel = hiltViewModel(), content: @Composable () ->
 
 @Composable
 fun UpdateBanner(busy: Boolean, onUpdate: () -> Unit) {
+    DarkStatusBarIcons() // the light banner sits behind the status bar
     Surface(color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
         Row(
-            Modifier.safeDrawingPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+            // Top and sides only: the bottom inset belongs to the screen below, not to a banner at the top.
+            Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -136,6 +157,7 @@ fun UpdateBanner(busy: Boolean, onUpdate: () -> Unit) {
 
 @Composable
 fun UpdateRequiredScreen(busy: Boolean, onUpdate: () -> Unit, note: @Composable () -> Unit = {}) {
+    DarkStatusBarIcons()
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
         verticalArrangement = Arrangement.Center,

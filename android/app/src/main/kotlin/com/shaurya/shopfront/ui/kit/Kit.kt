@@ -1,5 +1,8 @@
 package com.shaurya.shopfront.ui.kit
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -7,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
@@ -24,12 +28,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,14 +43,35 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import com.shaurya.shopfront.R
 import com.shaurya.shopfront.ui.theme.Brand
+
+private tailrec fun Context.activity(): Activity? = this as? Activity ?: (this as? ContextWrapper)?.baseContext?.activity()
+
+/**
+ * Dark status-bar icons while this screen shows. The app's default is light icons for the blue headers;
+ * screens with a white top call this so the clock and battery stay readable. The previous look comes back on leave.
+ */
+@Composable
+fun DarkStatusBarIcons() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = view.context.activity()?.window ?: return@DisposableEffect onDispose {}
+        val bars = WindowCompat.getInsetsController(window, view)
+        val before = bars.isAppearanceLightStatusBars
+        bars.isAppearanceLightStatusBars = true
+        onDispose { bars.isAppearanceLightStatusBars = before }
+    }
+}
 
 /** The header gradient: 160 degrees, royal to blue (top-left to bottom-right, leaning down). */
 fun Modifier.brandGradient(): Modifier = drawBehind {
@@ -68,20 +95,25 @@ fun BrandTitle(compact: Boolean = false) {
             fontWeight = FontWeight.ExtraBold,
             style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineMedium,
         )
-        if (!compact) Text(stringResource(R.string.shop_tagline), color = Brand.Sky, style = MaterialTheme.typography.labelLarge)
+        // White, not Sky: Sky on the blue end of the gradient is 3.5:1, white is 5:1.
+        if (!compact) Text(stringResource(R.string.shop_tagline), color = Color.White, style = MaterialTheme.typography.labelLarge)
     }
 }
 
 @Composable
 fun CountBadge(count: Int, modifier: Modifier = Modifier) {
     if (count <= 0) return
-    Box(modifier.size(20.dp).background(Brand.Coral, CircleShape), contentAlignment = Alignment.Center) {
+    // A pill that grows with the text, so "99+" at a large font scale stays inside it.
+    Box(
+        modifier.defaultMinSize(20.dp, 20.dp).background(Brand.CoralDeep, CircleShape).padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
         Text(if (count > 99) "99+" else count.toString(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.W700)
     }
 }
 
 @Composable
-fun Tag(text: String, color: Color = Brand.Coral) {
+fun Tag(text: String, color: Color = Brand.CoralDeep) {
     Text(
         text,
         color = Color.White,
@@ -89,6 +121,14 @@ fun Tag(text: String, color: Color = Brand.Coral) {
         fontWeight = FontWeight.W700,
         modifier = Modifier.background(color, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
     )
+}
+
+/** A spinner while [loading], else [emptyText] centred: for a list that would otherwise show nothing at all. */
+@Composable
+fun EmptyOrLoading(loading: Boolean, emptyText: String, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+        if (loading) CircularProgressIndicator() else Text(emptyText, color = Brand.Muted, textAlign = TextAlign.Center)
+    }
 }
 
 @Composable

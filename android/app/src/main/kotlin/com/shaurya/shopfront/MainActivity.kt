@@ -3,6 +3,7 @@ package com.shaurya.shopfront
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
@@ -60,7 +61,12 @@ class MainActivity : ComponentActivity() {
             Class.forName("com.shaurya.shopfront.core.BenchmarkSeed").getMethod("maybeSeed", android.app.Activity::class.java).invoke(null, this)
         }
         handleWake(intent)
-        enableEdgeToEdge()
+        // The theme is light only, so the bars must not follow the system's dark setting: light status icons for the
+        // blue headers, dark navigation buttons for the white screens.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+        )
         setContent {
             ShopfrontTheme {
                 val vm: MainViewModel = hiltViewModel()

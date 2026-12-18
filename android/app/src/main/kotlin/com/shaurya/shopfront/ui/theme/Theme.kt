@@ -25,10 +25,15 @@ object Brand {
     val Sky = Color(0xFFB9DCFF)
     val Ice = Color(0xFFF5F9FF)
     val Gold = Color(0xFFFFB83F)
-    val Coral = Color(0xFFF47D82)
+    val Coral = Color(0xFFF47D82) // decoration only: white text on it is 2.6:1
+    val CoralDeep = Color(0xFFC2414B) // fills that carry white text (5.1:1)
     val Ink = Color(0xFF0B1B3F)
     val Muted = Color(0xFF5B6B8C)
     val Line = Color(0xFFE3ECFA)
+    val Outline = Color(0xFF7F93B5) // field and button borders (3.1:1)
+    val Error = Color(0xFFC93A46)
+    val ErrorTint = Color(0xFFFBE3E5)
+    val OnErrorTint = Color(0xFF7A1D26)
     val WhatsApp = Color(0xFF25D366) // only on the WhatsApp mark
 }
 
@@ -47,15 +52,27 @@ private val Colors = lightColorScheme(
     onPrimary = Color.White,
     secondary = Brand.Royal,
     tertiary = Brand.Coral,
+    // Containers set explicitly: unset roles fall back to Material's lavender baseline.
+    primaryContainer = Brand.Sky,
+    onPrimaryContainer = Brand.Royal,
+    secondaryContainer = Brand.Sky,
+    onSecondaryContainer = Brand.Royal,
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color.White,
+    surfaceContainer = Brand.Ice,
+    surfaceContainerHigh = Color.White,
+    surfaceContainerHighest = Brand.Ice,
     background = Color.White,
     surface = Color.White,
     surfaceVariant = Brand.Ice,
     onBackground = Brand.Ink,
     onSurface = Brand.Ink,
     onSurfaceVariant = Brand.Muted,
-    outline = Color(0xFF7F93B5),
+    outline = Brand.Outline,
     outlineVariant = Brand.Line,
-    error = Color(0xFFC93A46),
+    error = Brand.Error,
+    errorContainer = Brand.ErrorTint,
+    onErrorContainer = Brand.OnErrorTint,
 )
 
 private val BrandShapes = Shapes(
