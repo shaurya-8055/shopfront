@@ -35,7 +35,7 @@ main{display:block;padding:14px;min-width:0}
 
 /* banner carousel (scroll-snap; app.mjs auto-advances) */
 .slides{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -14px;padding:0 14px;scroll-padding:0 14px}
-.slides::-webkit-scrollbar,.hs::-webkit-scrollbar,.chips::-webkit-scrollbar{display:none}
+.slides::-webkit-scrollbar,.hs::-webkit-scrollbar,.chips::-webkit-scrollbar,.tiles::-webkit-scrollbar{display:none}
 .slide{flex:0 0 calc(100% - 24px);scroll-snap-align:start;position:relative;overflow:hidden;border-radius:20px;min-height:160px;padding:18px 16px;border:1px solid var(--line);background:linear-gradient(115deg,#fff 0%,var(--ice) 40%,var(--sky) 100%)}
 .slide:only-child{flex-basis:100%}
 .slide:after{content:"";position:absolute;right:-30px;bottom:-60px;width:220px;height:120px;border-radius:50%;background:var(--gold);opacity:.35}
@@ -54,11 +54,11 @@ main{display:block;padding:14px;min-width:0}
 .slide .i3{width:70px;right:6px;bottom:34px;transform:rotate(8deg)}
 
 /* category tiles */
-.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:16px}
-.tile{background:var(--ice);border:1px solid var(--line);border-radius:16px;padding:10px 4px 9px;text-align:center;font-size:11px;font-weight:700;line-height:1.2;min-height:90px;display:flex;flex-direction:column;align-items:center;gap:6px;transition:border-color .15s,background .15s}
+/* phone: one swipeable row; from 600px a grid */
+.tiles{display:flex;gap:9px;margin:16px -14px 0;padding:3px 14px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory;scroll-padding:0 14px}
+.tile{flex:0 0 80px;scroll-snap-align:start;background:var(--ice);border:1px solid var(--line);border-radius:16px;padding:10px 4px 9px;text-align:center;font-size:11px;font-weight:700;line-height:1.2;min-height:90px;display:flex;flex-direction:column;align-items:center;gap:6px;transition:border-color .15s,background .15s}
 .tile img,.tile svg{width:40px;height:40px;flex:0 0 auto}
 .tile svg{color:var(--blue);padding:3px}
-.tile span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tile:hover{border-color:var(--sky);background:#EAF3FF}
 
 /* sections */
@@ -199,7 +199,7 @@ footer a{color:var(--blue);font-weight:700}
 
 @media (min-width:600px){
  .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
- .tiles{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+ .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));margin:16px 0 0;padding:0;overflow:visible}
  .slide{flex-basis:calc(70% - 10px)}
 }
 @media (min-width:900px){
@@ -231,10 +231,21 @@ footer a{color:var(--blue);font-weight:700}
  .slide .i3{width:84px}
  .tiles{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
  .hs .card{flex-basis:184px}
- .grid{grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:12px}
+ .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+ /* rows become cards: image on top, name, pack, then price with the cart button on its right */
+ .row{grid-column:auto;display:grid;grid-template:"t t" auto "n n" auto "u u" auto "p c" 1fr "a a" auto/minmax(0,1fr) auto;gap:0 6px;align-items:end;padding:8px;border-radius:18px}
+ .row .b{display:contents}
+ .row .th{grid-area:t;display:flex;align-items:center;justify-content:center;width:auto;height:128px;border-radius:13px}
+ .row .th img{object-fit:contain}
+ .row .th .ic{width:auto;height:70%}
+ .row .n{grid-area:n;margin:8px 4px 2px;min-height:2.6em}
+ .row .u{grid-area:u;margin:0 4px}
+ .row .b>:last-child{grid-area:p;margin:0 4px 2px;padding-top:6px}
+ .row .cartslot{grid-area:c;margin:0 4px 2px}
+ .row .ask{grid-area:a;max-width:none;margin-top:8px}
  .im{height:128px}
  .n{font-size:13.5px}
- .p b{font-size:18px}
+ .p b,.row .p b{font-size:18px}
  .hero{min-height:124px;padding:22px 28px}
  .hero h1{font-size:30px}
  .hero p{font-size:14px}
@@ -244,5 +255,8 @@ footer a{color:var(--blue);font-weight:700}
  #cartbar{left:auto;right:24px;bottom:24px;min-width:320px}
  body:has(#cartbar:not([hidden])){padding-bottom:80px}
  [id^=sheet-]{left:auto;top:0;width:420px;max-height:none;border-radius:24px 0 0 24px;box-shadow:-10px 0 30px rgba(11,27,63,.2)}
+}
+@media (min-width:1200px){
+ .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
