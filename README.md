@@ -152,3 +152,7 @@ See [`deploy/env.example`](deploy/env.example).
 ## Author
 
 **Shaurya Shakya**: [GitHub](https://github.com/shaurya-8055) · [Portfolio](https://shaurya-8055.github.io/)
+
+## License
+
+MIT — see [LICENSE](LICENSE). Bundled fonts and emoji keep their own licences (SIL OFL 1.1 and MIT), shipped next to them.
