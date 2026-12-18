@@ -84,7 +84,7 @@ const sheets = {
   cart: wa && (() => {
     if (!cart.length) return [h("p", { class: "empty" }, L.empty)];
     const t = totals(cart), del = mode == "delivery";
-    const pv = h("div", { class: "pv" });
+    const pv = h("div", { class: "pv" }), why = h("p", { class: "note err", role: "status" });
     const send = h("a", { class: "send", onclick: (e) => {
       if (!canSend(cart, mode, prof.address)) return e.preventDefault();
       put(KO, C.pushOrder(orders(), { at: Date.now(), lines: cart, totalPaise: t.paise, mode, address: del ? prof.address : "" }));
@@ -93,7 +93,9 @@ const sheets = {
     } }, icon(waIcon, 20), L.send);
     const upd = () => {
       pv.textContent = orderText(cart, { shop, lang, mode, address: prof.address, name: prof.name });
-      if (canSend(cart, mode, prof.address)) { send.href = waHref(wa, pv.textContent); send.removeAttribute("aria-disabled"); }
+      const ok = canSend(cart, mode, prof.address);
+      why.textContent = ok ? "" : L.needAddress; // the only reason a non-empty cart can't be sent
+      if (ok) { send.href = waHref(wa, pv.textContent); send.removeAttribute("aria-disabled"); }
       else { send.removeAttribute("href"); send.setAttribute("aria-disabled", "true"); }
     };
     upd();
@@ -109,7 +111,7 @@ const sheets = {
       del && field(L.address, "textarea", "address", C.ADDRESS_MAX, "street-address", upd),
       askName && field(L.name, "input", "name", C.NAME_MAX, "name", upd),
       h("p", { class: "note" }, L.noPay, del && " " + L.deliveryNote),
-      h("small", { class: "pl" }, L.preview), pv, send,
+      h("small", { class: "pl" }, L.preview), pv, why, send,
     ];
   }),
   orders: wa && (() => {
@@ -149,7 +151,7 @@ function orders() {
 const draw = () => {
   const s = $("#sheet-" + cur);
   swap(s, h("div", { class: "hh" }, h("b", {}, L[cur]),
-    h("button", { type: "button", class: "x", "aria-label": L.close, onclick: close }, "×")), ...sheets[cur]().flat());
+    h("button", { type: "button", class: "x", "aria-label": L.close, onclick: close }, "×")), ...sheets[cur]().flat().filter(Boolean));
 };
 
 const bd = h("div", { class: "bd", hidden: "", onclick: () => close() });
@@ -178,7 +180,7 @@ function close() {
   route();
 }
 
-const cc = $("#cart-count"), bar = $("#cartbar");
+const cc = $("#cart-count"), bar = $("#cartbar"), cartLink = $('.hd a[href="#cart"]');
 const slots = wa ? $$("[data-price] .cartslot").map((slot) => {
   const c = slot.closest("[data-price]"), d = c.dataset;
   $(".ask", c)?.setAttribute("hidden", "");
@@ -190,6 +192,7 @@ function paint() {
   const t = totals(cart);
   cc.textContent = t.count;
   cc.hidden = !t.count;
+  cartLink.setAttribute("aria-label", t.count ? `${L.cart}: ${count(t.count)}` : L.cart);
   bar.hidden = !t.count;
   bar.replaceChildren(h("span", {}, count(t.count) + " · " + rupees(t.paise)), h("span", {}, L.viewCart + " ›"));
   for (const [slot, it] of slots) swap(slot, ctl(it)); // every copy of a product (Trending and the grid)
@@ -198,6 +201,24 @@ function paint() {
 
 if (wa) { cart = C.refresh(cart, slots.map(([, it]) => it)); put(KC, cart); }
 paint();
+// phone categories sheet (#cats, shown by CSS :target): a modal while open; ×, the shade and Escape
+// close it without adding a history entry, so Back doesn't reopen it
+const cats = $("#cats"), phone = matchMedia("(max-width: 899px)");
+let catsPushed = false;
+const catsOpen = () => location.hash == "#cats" && phone.matches;
+const closeCats = () => (catsPushed ? history.back() : location.replace("#_"));
+function catsRoute(ev) {
+  const open = catsOpen();
+  if (open) catsPushed = !!ev;
+  for (const [k, v] of [["role", "dialog"], ["aria-modal", "true"]]) open ? cats.setAttribute(k, v) : cats.removeAttribute(k);
+  for (const e of [$(".hd"), $("main"), $("footer"), $(".bn")]) if (e) e.inert = open || !!cur;
+  document.documentElement.classList.toggle("lock", open || !!cur);
+  if (open) cats.focus();
+}
+for (const a of $$(".cats .x, .shade")) a.addEventListener("click", (e) => { if (catsOpen()) { e.preventDefault(); closeCats(); } });
+
 addEventListener("hashchange", route);
-addEventListener("keydown", (e) => e.key == "Escape" && cur && close());
+addEventListener("hashchange", catsRoute);
+addEventListener("keydown", (e) => e.key == "Escape" && (cur ? close() : catsOpen() && closeCats()));
 route();
+catsRoute();

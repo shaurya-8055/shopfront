@@ -156,7 +156,7 @@ var labelsHI = pubLabels{
 	StripText: "WhatsApp पर फ़ोटो भेजें, हम पूरी लिस्ट पैक कर देंगे।", BookListMsg: "नमस्ते, यह मेरी स्कूल की किताबों की लिस्ट है:",
 	NavHome: "होम", NavCats: "श्रेणियाँ", NavOffers: "ऑफ़र", NavOrders: "ऑर्डर", NavProfile: "प्रोफ़ाइल",
 	OnOffer: "ऑफ़र पर", U10: "₹10 से कम", R10to50: "₹10 – ₹50", O50: "₹50 से ऊपर",
-	Sort: "क्रम", SortRec: "सुझाए गए", SortAsc: "दाम: कम से ज़्यादा", SortDesc: "दाम: ज़्यादा से कम",
+	Sort: "छाँटें", SortRec: "सुझाए गए", SortAsc: "दाम: कम से ज़्यादा", SortDesc: "दाम: ज़्यादा से कम",
 	Item: "%d सामान", Items: "%d सामान", Off: "%d%% छूट", ResultsFor: "खोज:", Close: "बंद करें",
 }
 
@@ -169,6 +169,7 @@ var jsEN = map[string]string{
 	"orders": "My orders", "opened": "Opened in WhatsApp", "again": "Order again", "noOrders": "No orders yet", "ordersHint": "Orders sent from this phone.",
 	"profile": "Profile", "yourName": "Your name", "saved": "Saved only on this phone.", "language": "Language",
 	"shop": "The shop", "call": "Call", "directions": "Directions", "less": "Remove one", "more": "Add one",
+	"needAddress": "Add your delivery address to send the order.",
 }
 
 var jsHI = map[string]string{
@@ -179,6 +180,7 @@ var jsHI = map[string]string{
 	"orders": "मेरे ऑर्डर", "opened": "WhatsApp में खोला गया", "again": "फिर से ऑर्डर करें", "noOrders": "अभी कोई ऑर्डर नहीं", "ordersHint": "इस फ़ोन से भेजे गए ऑर्डर।",
 	"profile": "प्रोफ़ाइल", "yourName": "आपका नाम", "saved": "सिर्फ़ इसी फ़ोन में सेव होता है।", "language": "भाषा",
 	"shop": "दुकान", "call": "कॉल करें", "directions": "रास्ता", "less": "एक कम करें", "more": "एक और डालें",
+	"needAddress": "ऑर्डर भेजने के लिए डिलीवरी का पता लिखें।",
 }
 
 type pubLink struct {

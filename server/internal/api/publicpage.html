@@ -2,7 +2,7 @@
 <html lang="{{.L.Lang}}">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#073DAF">
 <title>{{.Title}}</title>
 <meta name="description" content="{{.Title}}">
@@ -15,7 +15,7 @@
 <body data-wa="{{.WhatsApp}}" data-shop="{{.Shop}}" data-lang="{{.L.Lang}}">
 <header class="hd"><div class="hw">
 <a class="ib menu" href="#cats" aria-label="{{.L.NavCats}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></a>
-<a class="brand" href="{{.HomeHref}}"><svg class="logo" width="34" height="34" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 9c4-2 8-2 12 1 4-3 8-3 12-1v17c-4-2-8-2-12 1-4-3-8-3-12-1z" fill="rgba(255,255,255,.15)"/><path d="M16 10v17"/></svg><span><span class="nm">{{.Shop}}</span><span class="tg">{{.L.Tagline}}</span></span></a>
+<a class="brand" href="{{.HomeHref}}"><svg class="logo" width="34" height="34" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 9c4-2 8-2 12 1 4-3 8-3 12-1v17c-4-2-8-2-12 1-4-3-8-3-12-1z" fill="rgba(255,255,255,.15)"/><path d="M16 10v17"/></svg><span>{{if .Home}}<h1 class="nm">{{.Shop}}</h1>{{else}}<span class="nm">{{.Shop}}</span>{{end}}<span class="tg">{{.L.Tagline}}</span></span></a>
 <form class="sr" action="/" method="get" role="search">
 {{if .Cat}}<input type="hidden" name="c" value="{{.Cat}}">{{end}}{{if .Hindi}}<input type="hidden" name="lang" value="hi">{{end}}
 <button type="submit" aria-label="{{.L.Go}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
@@ -27,11 +27,11 @@
 {{if .WhatsApp}}<a class="ib js-only" href="#cart" hidden aria-label="{{index .I18n "cart"}}"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1.3"/><circle cx="19" cy="21" r="1.3"/><path d="M2.5 3h3l2.6 12.4a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 2-1.6L22 7H6.4"/></svg><span class="count" id="cart-count">0</span></a>{{end}}
 </div></header>
 <div class="page">
-<nav id="cats" class="cats" aria-label="{{.L.NavCats}}">
+<nav id="cats" class="cats" aria-label="{{.L.NavCats}}" tabindex="-1">
 <div class="sh"><b>{{.L.NavCats}}</b><a class="x" href="#_" aria-label="{{.L.Close}}">×</a></div>
-<a class="cat{{if and (not .Cat) (not .F)}} on{{end}}" href="{{.HomeHref}}"><span class="ci">{{template "grid"}}</span><span class="cn">{{.L.All}}<small>{{.AllCount}}</small></span></a>
-{{range .Cats}}<a class="cat{{if .On}} on{{end}}" href="{{.Href}}"><span class="ci"><img src="{{asset (print .Icon ".webp")}}" width="28" height="28" alt=""></span><span class="cn">{{.Label}}<small>{{.Count}}</small></span></a>
-{{end}}<a class="cat{{if eq .F "offer"}} on{{end}}" href="{{.OfferHref}}"><span class="ci"><img src="{{asset "label.webp"}}" width="28" height="28" alt=""></span><span class="cn">{{.L.OnOffer}}</span></a>
+<a class="cat{{if and (not .Cat) (not .F)}} on{{end}}"{{if and (not .Cat) (not .F)}} aria-current="page"{{end}} href="{{.HomeHref}}"><span class="ci">{{template "grid"}}</span><span class="cn">{{.L.All}}<small>{{.AllCount}}</small></span></a>
+{{range .Cats}}<a class="cat{{if .On}} on{{end}}"{{if .On}} aria-current="page"{{end}} href="{{.Href}}"><span class="ci"><img src="{{asset (print .Icon ".webp")}}" width="28" height="28" alt=""></span><span class="cn">{{.Label}}<small>{{.Count}}</small></span></a>
+{{end}}<a class="cat{{if eq .F "offer"}} on{{end}}"{{if eq .F "offer"}} aria-current="page"{{end}} href="{{.OfferHref}}"><span class="ci"><img src="{{asset "label.webp"}}" width="28" height="28" alt=""></span><span class="cn">{{.L.OnOffer}}</span></a>
 </nav>
 <a class="shade" href="#_" tabindex="-1" aria-hidden="true"></a>
 <main>
@@ -40,22 +40,22 @@
 <section class="slide"><div class="sx"><h2>{{.L.S1Title}}</h2><p>{{.L.S1Sub}}</p><a class="bbtn" href="#all">{{.L.S1Btn}} →</a></div>
 <img class="i1" src="{{asset "books.webp"}}" width="128" height="128" alt=""><img class="i2" src="{{asset "pencil.webp"}}" width="128" height="128" alt=""><img class="i3" src="{{asset "gift.webp"}}" width="128" height="128" alt=""></section>
 {{if .WhatsApp}}<section class="slide"><div class="sx"><h2>{{.L.S2Title}}</h2><p>{{.L.S2Sub}}</p><a class="bbtn" href="{{.BookWA}}">{{.L.S2Btn}} →</a></div>
-<img class="i1" src="{{asset "backpack.webp"}}" width="128" height="128" alt=""><img class="i2" src="{{asset "memo.webp"}}" width="128" height="128" alt=""><img class="i3" src="{{asset "open-book.webp"}}" width="128" height="128" alt=""></section>
+<img class="i1" src="{{asset "backpack.webp"}}" width="128" height="128" loading="lazy" alt=""><img class="i2" src="{{asset "memo.webp"}}" width="128" height="128" loading="lazy" alt=""><img class="i3" src="{{asset "open-book.webp"}}" width="128" height="128" loading="lazy" alt=""></section>
 <section class="slide"><div class="sx"><h2>{{.L.S3Title}}</h2><p>{{.L.S3Sub}}</p><a class="bbtn" href="#all">{{.L.S3Btn}} →</a></div>
-<img class="i1" src="{{asset "notebook.webp"}}" width="128" height="128" alt=""><img class="i2" src="{{asset "crayon.webp"}}" width="128" height="128" alt=""><img class="i3" src="{{asset "scissors.webp"}}" width="128" height="128" alt=""></section>{{end}}
+<img class="i1" src="{{asset "notebook.webp"}}" width="128" height="128" loading="lazy" alt=""><img class="i2" src="{{asset "crayon.webp"}}" width="128" height="128" loading="lazy" alt=""><img class="i3" src="{{asset "scissors.webp"}}" width="128" height="128" loading="lazy" alt=""></section>{{end}}
 </div>
 <nav class="tiles" aria-label="{{.L.NavCats}}">{{range .Tiles}}<a class="tile" href="{{.Href}}">{{if .Icon}}<img src="{{asset (print .Icon ".webp")}}" width="40" height="40" alt="">{{else}}{{template "grid"}}{{end}}<span>{{.Label}}</span></a>{{end}}</nav>
-{{if .Trending}}<div class="sec"><h2>{{.L.Trending}} ⚡</h2><a href="#all">{{.L.SeeAll}} →</a></div>
+{{if .Trending}}<div class="sec"><h2>{{.L.Trending}}</h2><a href="#all">{{.L.SeeAll}} →</a></div>
 <div class="hs">{{range .Trending}}{{template "item" .}}{{end}}</div>{{end}}
 {{if .WhatsApp}}<a class="strip" href="{{.BookWA}}"><img src="{{asset "memo.webp"}}" width="46" height="46" alt=""><span><b>{{.L.S2Title}}</b><span>{{.L.StripText}}</span></span>{{template "wa"}}</a>{{end}}
 <div class="sec" id="all"><h2>{{.L.AllProducts}}</h2></div>
 {{else}}
 <section class="hero"><div><h1>{{.HeroTitle}}</h1>{{if .HeroSub}}<p>{{.HeroSub}}</p>{{end}}</div><img src="{{asset (print .HeroIcon ".webp")}}" width="128" height="128" alt=""></section>
 <div class="bar">
-<nav class="chips">{{range .Chips}}<a class="chip{{if .On}} on{{end}}" href="{{.Href}}">{{.Label}}</a>{{end}}</nav>
+<nav class="chips">{{range .Chips}}<a class="chip{{if .On}} on{{end}}"{{if .On}} aria-current="true"{{end}} href="{{.Href}}">{{.Label}}</a>{{end}}</nav>
 <form class="sort" action="/" method="get">
 {{if .Cat}}<input type="hidden" name="c" value="{{.Cat}}">{{end}}{{if .Q}}<input type="hidden" name="q" value="{{.Q}}">{{end}}{{if .F}}<input type="hidden" name="f" value="{{.F}}">{{end}}{{if .Hindi}}<input type="hidden" name="lang" value="hi">{{end}}
-<label><span>⇅</span><select name="sort" aria-label="{{.L.Sort}}"><option value="">{{.L.SortRec}}</option><option value="price_asc"{{if eq .Sort "price_asc"}} selected{{end}}>{{.L.SortAsc}}</option><option value="price_desc"{{if eq .Sort "price_desc"}} selected{{end}}>{{.L.SortDesc}}</option></select></label>
+<label><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg><select name="sort" aria-label="{{.L.Sort}}"><option value="">{{.L.SortRec}}</option><option value="price_asc"{{if eq .Sort "price_asc"}} selected{{end}}>{{.L.SortAsc}}</option><option value="price_desc"{{if eq .Sort "price_desc"}} selected{{end}}>{{.L.SortDesc}}</option></select></label>
 <button type="submit">{{.L.Sort}}</button>
 </form>
 </div>
@@ -66,6 +66,7 @@
 {{else}}
 <div class="none"><img src="{{asset "memo.webp"}}" width="72" height="72" alt="">
 {{if .Q}}<p>{{.L.NoneFound}} "{{.Q}}".</p>{{if .MsgWA}}<a class="ask" href="{{.MsgWA}}">{{template "wa"}}{{.L.OrAsk}}</a>{{end}}{{else}}<p>{{.L.NoneYet}}</p>{{end}}
+{{if not .Home}}<a class="more" href="{{.HomeHref}}">{{.L.SeeAll}}</a>{{end}}
 </div>
 {{end}}
 </main>
@@ -73,13 +74,13 @@
 <footer>
 <b>{{.Shop}}</b>
 {{if .Maps}}<a href="{{.Maps}}">{{.L.Directions}}</a>{{end}}
-{{if .WhatsApp}}<span>WhatsApp: +{{.WhatsApp}}</span>{{end}}
+{{if .WhatsApp}}<a href="https://wa.me/{{.WhatsApp}}">WhatsApp: +{{.WhatsApp}}</a>{{end}}
 <a href="{{.SwitchHref}}" lang="{{.L.SwitchLang}}">{{.L.Switch}}</a>
 </footer>
 <nav class="bn">
-<a href="{{.HomeHref}}"{{if .Home}} class="on"{{end}}><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>{{.L.NavHome}}</a>
+<a href="{{.HomeHref}}"{{if .Home}} class="on" aria-current="page"{{end}}><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>{{.L.NavHome}}</a>
 <a href="#cats">{{template "grid"}}{{.L.NavCats}}</a>
-<a href="{{.OfferHref}}"{{if eq .F "offer"}} class="on"{{end}}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>{{.L.NavOffers}}</a>
+<a href="{{.OfferHref}}"{{if eq .F "offer"}} class="on" aria-current="page"{{end}}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>{{.L.NavOffers}}</a>
 {{if .WhatsApp}}<a class="js-only" href="#orders" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>{{.L.NavOrders}}</a>{{end}}
 <a class="js-only" href="#profile" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>{{.L.NavProfile}}</a>
 </nav>
