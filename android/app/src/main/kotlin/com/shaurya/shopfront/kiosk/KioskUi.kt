@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -50,6 +52,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.runtime.collectAsState
 import com.shaurya.shopfront.R
 import com.shaurya.shopfront.core.IST
+import com.shaurya.shopfront.ui.kit.DarkStatusBarIcons
 import kotlinx.coroutines.delay
 import java.time.LocalTime
 import java.time.ZonedDateTime
@@ -220,6 +223,7 @@ fun KioskSettingsScreen(
         delay(60_000)
         onClose()
     }
+    DarkStatusBarIcons()
     Surface(
         Modifier.fillMaxSize().pointerInput(Unit) {
             awaitPointerEventScope {
@@ -230,7 +234,8 @@ fun KioskSettingsScreen(
             }
         },
     ) {
-        Column(Modifier.safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        // Scrolls: eight buttons do not fit an 8-inch tablet in landscape, least of all at a large font scale.
+        Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(stringResource(R.string.kiosk_settings_title), style = MaterialTheme.typography.headlineMedium)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.kiosk_hours_label))
@@ -251,7 +256,7 @@ fun KioskSettingsScreen(
                 OutlinedButton(onClick = onRepair, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.kiosk_repair)) }
             }
             Button(onClick = onEnterKiosk, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.kiosk_enter)) }
-            Button(onClick = onExitKiosk, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.kiosk_exit)) }
+            OutlinedButton(onClick = onExitKiosk, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.kiosk_exit)) }
             OutlinedButton(onClick = { confirmRemove = true }, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.kiosk_remove_owner)) }
             TextButton(onClick = onClose, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.kiosk_back)) }
         }

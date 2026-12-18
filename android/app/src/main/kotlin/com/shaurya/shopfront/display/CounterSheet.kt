@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -19,7 +20,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -32,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.shaurya.shopfront.R
 import com.shaurya.shopfront.core.model.Money
 import com.shaurya.shopfront.core.model.SaleUnit
+import com.shaurya.shopfront.ui.kit.DarkStatusBarIcons
 import com.shaurya.shopfront.ui.theme.Brand
 
 private fun CounterLine.unitOf() = SaleUnit.entries.firstOrNull { it.name == unit } ?: SaleUnit.PIECE
@@ -39,6 +46,8 @@ private fun CounterLine.unitOf() = SaleUnit.entries.firstOrNull { it.name == uni
 /** The customer's list, full screen and in large type, to show at the counter. Nothing here is sent or saved. */
 @Composable
 fun CounterSheet(lines: List<CounterLine>, totalPaise: Long, hindi: Boolean, onSetQty: (String, Int) -> Unit, onClear: () -> Unit, onClose: () -> Unit) {
+    var confirmClear by remember { mutableStateOf(false) } // one stray tap must not wipe a customer's whole list
+    DarkStatusBarIcons()
     Surface(Modifier.fillMaxSize().testTag("counter-list"), color = Color.White, contentColor = Brand.Ink) {
         Column(Modifier.safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(stringResource(R.string.display_list_title), color = Brand.Royal, style = MaterialTheme.typography.headlineMedium)
@@ -70,7 +79,7 @@ fun CounterSheet(lines: List<CounterLine>, totalPaise: Long, hindi: Boolean, onS
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.End)) {
                 OutlinedButton(
-                    onClick = { onClear(); onClose() },
+                    onClick = { confirmClear = true },
                     modifier = Modifier.heightIn(min = 56.dp),
                     shape = ChipShape,
                     border = BorderStroke(1.5.dp, Brand.Coral),
@@ -81,5 +90,17 @@ fun CounterSheet(lines: List<CounterLine>, totalPaise: Long, hindi: Boolean, onS
                 }
             }
         }
+    }
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text(stringResource(R.string.display_clear_q)) },
+            confirmButton = {
+                Button(onClick = { confirmClear = false; onClear(); onClose() }, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.display_clear_yes)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClear = false }, Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.display_clear_no)) }
+            },
+        )
     }
 }

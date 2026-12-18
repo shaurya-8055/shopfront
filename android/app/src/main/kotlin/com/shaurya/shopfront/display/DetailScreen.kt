@@ -1,6 +1,8 @@
 package com.shaurya.shopfront.display
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.rememberScrollState
@@ -20,6 +22,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.painterResource
+import com.shaurya.shopfront.ui.kit.DarkStatusBarIcons
 import com.shaurya.shopfront.ui.kit.Tag
 import com.shaurya.shopfront.ui.theme.Brand
 import androidx.compose.foundation.gestures.rememberTransformableState
@@ -66,15 +70,18 @@ fun DetailScreen(
     qty: Int = 0,
     onAdd: () -> Unit = {},
     onSetQty: (Int) -> Unit = {},
+    /** Shown when the product has no photo, as on its grid tile. */
+    @DrawableRes icon: Int = R.drawable.fluent_memo,
 ) {
     val p = item.product
     val pager = rememberPagerState(pageCount = { item.photos.size })
+    DarkStatusBarIcons()
     Surface(Modifier.fillMaxSize().testTag("detail"), color = Color.White) {
         Row(Modifier.safeDrawingPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             Column(Modifier.weight(1.3f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brand.Ice)) {
                     if (item.photos.isEmpty()) {
-                        ProductImage(null, null, Modifier.fillMaxSize())
+                        Image(painterResource(icon), null, Modifier.fillMaxSize(0.5f).align(Alignment.Center))
                     } else {
                         HorizontalPager(pager, Modifier.fillMaxSize()) { page -> ZoomableImage(item.photos[page], p.title(hindi)) }
                     }

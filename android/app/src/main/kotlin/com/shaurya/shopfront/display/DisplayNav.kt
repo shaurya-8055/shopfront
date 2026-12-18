@@ -16,7 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.paging.compose.collectAsLazyPagingItems
+import com.shaurya.shopfront.R
 import com.shaurya.shopfront.data.db.ProductWithPhotos
+import com.shaurya.shopfront.ui.kit.categoryIcon
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 
@@ -96,7 +98,10 @@ fun DisplayNav(
         openId?.let { id ->
             val loaded by remember(id) { vm.product(id).map { Loaded(it) } }.collectAsState(null)
             val l = loaded
-            if (l?.item != null) DetailScreen(l.item, hindi, { openId = null }, qty[id] ?: 0, { vm.counter.add(l.item.product) }, { vm.counter.setQty(id, it) })
+            if (l?.item != null) {
+                val icon = categories.firstOrNull { it.id == l.item.product.categoryId }?.let { categoryIcon(it.nameEn) } ?: R.drawable.fluent_memo
+                DetailScreen(l.item, hindi, { openId = null }, qty[id] ?: 0, { vm.counter.add(l.item.product) }, { vm.counter.setQty(id, it) }, icon)
+            }
             else if (l != null) LaunchedEffect(l) { openId = null } // deleted by a sync meanwhile
         }
         if (scanning) {

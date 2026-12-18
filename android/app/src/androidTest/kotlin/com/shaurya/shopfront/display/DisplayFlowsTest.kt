@@ -142,6 +142,17 @@ class DisplayFlowsTest {
         rule.onNodeWithText(str(R.string.display_browse_home)).assertIsDisplayed()
     }
 
+    // The grid is keyed by product id: a row a sync adds in the middle shows, and the others stay.
+    @Test fun aProductAddedBySyncAppearsInTheGrid(): Unit = runBlocking {
+        seed()
+        show()
+        waitForItem("Notebook")
+        db.catalogDao().upsertProducts(listOf(product("p6", "Eraser")))
+        waitForItem("Eraser")
+        waitForItem("Notebook")
+        waitForItem("Blue pen")
+    }
+
     @Test fun searchingPenFilters(): Unit = runBlocking {
         seed()
         show()
@@ -274,6 +285,11 @@ class DisplayFlowsTest {
         waitForTag("counter-list")
         rule.onNodeWithTag("counter-list").assert(hasAnyDescendant(hasText("Notebook")))
         rule.onNodeWithText(str(R.string.display_clear_list)).performClick()
+        // Clear asks first: "No" keeps the list, "Yes" empties it.
+        rule.onNodeWithText(str(R.string.display_clear_no)).performClick()
+        rule.onNodeWithTag("counter-list").assert(hasAnyDescendant(hasText("Notebook")))
+        rule.onNodeWithText(str(R.string.display_clear_list)).performClick()
+        rule.onNodeWithText(str(R.string.display_clear_yes)).performClick()
         waitForTag("counter-list", present = false); waitForTag("counter-bar", present = false)
     }
     @Test fun slideshowClearsAnOpenCounterList(): Unit = runBlocking {

@@ -257,6 +257,9 @@
     <string name="display_list_title">आपकी सूची — काउंटर पर दिखाएँ</string>
     <string name="display_list_total">कुल</string>
     <string name="display_clear_list">सूची साफ़ करें</string>
+    <string name="display_clear_q">पूरी सूची साफ़ करें?</string>
+    <string name="display_clear_yes">हाँ, साफ़ करें</string>
+    <string name="display_clear_no">नहीं, रहने दें</string>
     <string name="display_close">बंद करें</string>
     <plurals name="display_items">
         <item quantity="one">%d सामान</item>

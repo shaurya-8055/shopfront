@@ -12,9 +12,13 @@ import com.shaurya.shopfront.ui.theme.Brand
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,12 +54,12 @@ fun IdleSlideshow(items: List<ProductWithCover>, hindi: Boolean, modifier: Modif
       Column(Modifier.fillMaxSize()) {
         BrandHeader()
         if (items.isEmpty()) {
-            Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.display_slideshow_empty), style = MaterialTheme.typography.headlineMedium)
             }
         } else Crossfade(items[index.coerceIn(items.indices)], Modifier.weight(1f), label = "slide") { item ->
             Column(
-                Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

@@ -32,12 +32,15 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -70,7 +73,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -81,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.itemKey
 import com.shaurya.shopfront.BuildConfig
 import com.shaurya.shopfront.R
 import com.shaurya.shopfront.core.formatWhen
@@ -96,6 +103,7 @@ import com.shaurya.shopfront.owner.catalog.unitOf
 import com.shaurya.shopfront.ui.kit.BrandMark
 import com.shaurya.shopfront.ui.kit.BrandTitle
 import com.shaurya.shopfront.ui.kit.CountBadge
+import com.shaurya.shopfront.ui.kit.DarkStatusBarIcons
 import com.shaurya.shopfront.ui.kit.Tag
 import com.shaurya.shopfront.ui.kit.brandGradient
 import com.shaurya.shopfront.ui.kit.categoryIcon
@@ -147,6 +155,7 @@ fun HomeScreen(
     val priceList = cat?.displayStyle == "PRICE_LIST"
     val iconOf = remember(categories) { categories.associate { it.id to categoryIcon(it.nameEn) } }
     val list = remember(qtyOf, onAdd, onSetQty) { ListActions(qtyOf, onAdd, onSetQty) }
+    DarkStatusBarIcons() // the strip above the header is white
     Surface(Modifier.fillMaxSize(), color = Color.White) {
         Box(Modifier.safeDrawingPadding()) {
             Column(Modifier.fillMaxSize()) {
@@ -213,7 +222,12 @@ fun HomeScreen(
                                 }
                             }
                         }
-                        items(count = products.itemCount) { i ->
+                        if (products.loadState.refresh is LoadState.Loading && products.itemCount == 0) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                            }
+                        }
+                        items(count = products.itemCount, key = products.itemKey { it.product.id }) { i ->
                             val row = products[i]
                             if (row != null) {
                                 val p = row.product
@@ -297,7 +311,7 @@ private fun Header(
         Box {
             val any = listCount > 0
             IconButton(onShowList, Modifier.size(56.dp), enabled = any) { // an empty list has nothing to show
-                Icon(Icons.Default.ShoppingCart, stringResource(R.string.display_show_counter), Modifier.size(30.dp), tint = if (any) Color.White else Brand.Muted)
+                Icon(Icons.Default.ShoppingCart, stringResource(R.string.display_show_counter), Modifier.size(30.dp), tint = if (any) Color.White else Color.White.copy(alpha = 0.55f))
             }
             CountBadge(listCount, Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 4.dp))
         }
@@ -348,13 +362,13 @@ private fun RailItem(title: String, @DrawableRes icon: Int, on: Boolean, onClick
             .clip(ChipShape)
             .background(if (on) Brand.Ice else Color.Transparent)
             .drawBehind { if (on) drawRect(Brand.Blue, size = Size(3.dp.toPx(), size.height)) }
-            .clickable(onClick = onClick)
+            .selectable(selected = on, onClick = onClick, role = Role.Tab) // TalkBack says which category is on
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(painterResource(icon), null, Modifier.size(28.dp))
-        Text(title, color = if (on) Brand.Blue else Brand.Ink, fontWeight = FontWeight.W700, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(title, color = if (on) Brand.Blue else Brand.Ink, fontWeight = FontWeight.W700, fontSize = 15.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -364,7 +378,7 @@ private fun Hero(title: String, subtitle: String, @DrawableRes icon: Int?) {
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
-            .height(120.dp)
+            .heightIn(min = 120.dp) // grows at large font scales instead of clipping
             .clip(shape)
             .background(Brush.horizontalGradient(listOf(Brand.Ice, Brand.Sky)))
             .drawBehind {
@@ -376,9 +390,9 @@ private fun Hero(title: String, subtitle: String, @DrawableRes icon: Int?) {
             .padding(horizontal = 24.dp),
     ) {
         val roomy = maxWidth >= 420.dp
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 120.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(title, color = Brand.Royal, fontWeight = FontWeight.ExtraBold, fontSize = if (roomy) 30.sp else 22.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, color = Brand.Royal, fontWeight = FontWeight.ExtraBold, fontSize = if (roomy) 30.sp else 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(subtitle, color = Brand.Ink, fontSize = 15.sp)
             }
             when {
@@ -419,7 +433,7 @@ private fun Filters(allCount: Int, filter: ProductFilter, onFilter: (ProductFilt
         Box {
             var open by remember { mutableStateOf(false) }
             val current = sorts.first { it.first == sort }.second
-            FilterChip("⇅ ${stringResource(R.string.display_sort)}: $current", false, Modifier.testTag("sort")) { open = true }
+            FilterChip("${stringResource(R.string.display_sort)}: $current", false, Modifier.testTag("sort"), trailing = Icons.Default.ArrowDropDown) { open = true }
             DropdownMenu(open, { open = false }) {
                 sorts.forEach { (s, label) ->
                     DropdownMenuItem(
@@ -434,17 +448,24 @@ private fun Filters(allCount: Int, filter: ProductFilter, onFilter: (ProductFilt
 }
 
 @Composable
-private fun FilterChip(label: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun FilterChip(
+    label: String,
+    on: Boolean,
+    modifier: Modifier = Modifier,
+    trailing: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    onClick: () -> Unit,
+) {
     Surface(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 56.dp),
+        modifier = modifier.heightIn(min = 56.dp).semantics { selected = on; role = Role.RadioButton },
         shape = ChipShape,
         color = if (on) Brand.Blue else Color.White,
         contentColor = if (on) Color.White else Brand.Ink,
-        border = if (on) null else BorderStroke(1.dp, Brand.Line),
+        border = if (on) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline), // a control's edge needs 3:1
     ) {
-        Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, fontWeight = FontWeight.W700, fontSize = 15.sp, maxLines = 1)
+            if (trailing != null) Icon(trailing, null)
         }
     }
 }
@@ -461,13 +482,13 @@ private fun ProductTile(item: ProductWithCover, @DrawableRes icon: Int, hindi: B
                 if (off > 0) Box(Modifier.align(Alignment.TopStart).padding(8.dp)) { Tag(stringResource(R.string.display_off, off)) }
             }
             Text(p.title(hindi), color = Brand.Ink, fontWeight = FontWeight.W700, fontSize = 15.sp, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(p.price(hindi), color = Brand.Ink, fontWeight = FontWeight.W800, fontSize = 19.sp) // its own Text: tests find "₹120"
-                    if (Money.showMrp(p.pricePaise, p.mrpPaise)) {
-                        Text(Money.format(p.mrpPaise!!, SaleUnit.PIECE, hindi), color = Brand.Muted, fontSize = 13.sp, textDecoration = TextDecoration.LineThrough)
-                    }
+            // The price gets the full width: beside the stepper, "₹1,250 / dozen" wrapped onto two or three lines.
+            Text(p.price(hindi), color = Brand.Ink, fontWeight = FontWeight.W800, fontSize = 19.sp) // its own Text: tests find "₹120"
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (Money.showMrp(p.pricePaise, p.mrpPaise)) {
+                    Text(Money.format(p.mrpPaise!!, SaleUnit.PIECE, hindi), color = Brand.Muted, fontSize = 13.sp, textDecoration = TextDecoration.LineThrough)
                 }
+                Spacer(Modifier.weight(1f))
                 ListControl(p, hindi, list)
             }
         }
