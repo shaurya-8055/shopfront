@@ -29,7 +29,7 @@
 <div class="page">
 <nav id="cats" class="cats" aria-label="{{.L.NavCats}}" tabindex="-1">
 <div class="sh"><b>{{.L.NavCats}}</b><a class="x" href="#_" aria-label="{{.L.Close}}">×</a></div>
-<a class="cat{{if and (not .Cat) (not .F)}} on{{end}}"{{if and (not .Cat) (not .F)}} aria-current="page"{{end}} href="{{.HomeHref}}"><span class="ci">{{template "grid"}}</span><span class="cn">{{.L.All}}<small>{{.AllCount}}</small></span></a>
+<a class="cat{{if and .All (not .F)}} on{{end}}"{{if and .All (not .F)}} aria-current="page"{{end}} href="{{.AllHref}}"><span class="ci">{{template "grid"}}</span><span class="cn">{{.L.All}}<small>{{.AllCount}}</small></span></a>
 {{range .Cats}}<a class="cat{{if .On}} on{{end}}"{{if .On}} aria-current="page"{{end}} href="{{.Href}}"><span class="ci"><img src="{{asset (print .Icon ".webp")}}" width="28" height="28" alt=""></span><span class="cn">{{.Label}}<small>{{.Count}}</small></span></a>
 {{end}}<a class="cat{{if eq .F "offer"}} on{{end}}"{{if eq .F "offer"}} aria-current="page"{{end}} href="{{.OfferHref}}"><span class="ci"><img src="{{asset "label.webp"}}" width="28" height="28" alt=""></span><span class="cn">{{.L.OnOffer}}</span></a>
 </nav>
@@ -37,36 +37,39 @@
 <main>
 {{if .Home}}
 <div class="slides">
-<section class="slide"><div class="sx"><h2>{{.L.S1Title}}</h2><p>{{.L.S1Sub}}</p><a class="bbtn" href="#all">{{.L.S1Btn}} →</a></div>
+{{range .Posters}}<section class="slide poster">{{if .Href}}<a href="{{.Href}}">{{end}}<img src="{{.Src}}" width="1200" height="600"{{if not .Eager}} loading="lazy"{{end}} alt="{{.Alt}}">{{if .Href}}</a>{{end}}</section>
+{{end}}{{if .ShowStockSlides}}<section class="slide"><div class="sx"><h2>{{.L.S1Title}}</h2><p>{{.L.S1Sub}}</p><a class="bbtn" href="{{.AllHref}}">{{.L.S1Btn}} →</a></div>
 <img class="i1" src="{{asset "books.webp"}}" width="128" height="128" alt=""><img class="i2" src="{{asset "pencil.webp"}}" width="128" height="128" alt=""><img class="i3" src="{{asset "gift.webp"}}" width="128" height="128" alt=""></section>
-{{if .WhatsApp}}<section class="slide"><div class="sx"><h2>{{.L.S2Title}}</h2><p>{{.L.S2Sub}}</p><a class="bbtn" href="{{.BookWA}}">{{.L.S2Btn}} →</a></div>
+{{end}}{{if .WhatsApp}}<section class="slide"><div class="sx"><h2>{{.L.S2Title}}</h2><p>{{.L.S2Sub}}</p><a class="bbtn" href="{{.BookWA}}">{{.L.S2Btn}} →</a></div>
 <img class="i1" src="{{asset "backpack.webp"}}" width="128" height="128" loading="lazy" alt=""><img class="i2" src="{{asset "memo.webp"}}" width="128" height="128" loading="lazy" alt=""><img class="i3" src="{{asset "open-book.webp"}}" width="128" height="128" loading="lazy" alt=""></section>
-<section class="slide"><div class="sx"><h2>{{.L.S3Title}}</h2><p>{{.L.S3Sub}}</p><a class="bbtn" href="#all">{{.L.S3Btn}} →</a></div>
-<img class="i1" src="{{asset "notebook.webp"}}" width="128" height="128" loading="lazy" alt=""><img class="i2" src="{{asset "crayon.webp"}}" width="128" height="128" loading="lazy" alt=""><img class="i3" src="{{asset "scissors.webp"}}" width="128" height="128" loading="lazy" alt=""></section>{{end}}
+{{if .ShowStockSlides}}<section class="slide"><div class="sx"><h2>{{.L.S3Title}}</h2><p>{{.L.S3Sub}}</p><a class="bbtn" href="{{.AllHref}}">{{.L.S3Btn}} →</a></div>
+<img class="i1" src="{{asset "notebook.webp"}}" width="128" height="128" loading="lazy" alt=""><img class="i2" src="{{asset "crayon.webp"}}" width="128" height="128" loading="lazy" alt=""><img class="i3" src="{{asset "scissors.webp"}}" width="128" height="128" loading="lazy" alt=""></section>{{end}}{{end}}
 </div>
 <nav class="tiles" aria-label="{{.L.NavCats}}">{{range .Tiles}}<a class="tile" href="{{.Href}}">{{if .Icon}}<img src="{{asset (print .Icon ".webp")}}" width="40" height="40" alt="">{{else}}{{template "grid"}}{{end}}<span>{{.Label}}</span></a>{{end}}</nav>
-{{if .Trending}}<div class="sec"><h2>{{.L.Trending}}</h2><a href="#all">{{.L.SeeAll}} →</a></div>
+{{if .Brands}}<div class="sec"><h2>{{.L.ShopByBrand}}</h2></div>
+<nav class="chips brands" aria-label="{{.L.ShopByBrand}}">{{range .Brands}}<a class="chip" href="{{.Href}}">{{.Label}}</a>{{end}}</nav>{{end}}
+{{if .Trending}}<div class="sec"><h2>{{.L.Trending}}</h2><a href="{{.AllHref}}">{{.L.SeeAll}} →</a></div>
 <div class="hs">{{range .Trending}}{{template "item" .}}{{end}}</div>{{end}}
-{{if .WhatsApp}}<a class="strip" href="{{.BookWA}}"><img src="{{asset "memo.webp"}}" width="46" height="46" alt=""><span><b>{{.L.S2Title}}</b><span>{{.L.StripText}}</span></span>{{template "wa"}}</a>{{end}}
-<div class="sec" id="all"><h2>{{.L.AllProducts}}</h2></div>
 {{else}}
 <section class="hero"><div><h1>{{.HeroTitle}}</h1>{{if .HeroSub}}<p>{{.HeroSub}}</p>{{end}}</div><img src="{{asset (print .HeroIcon ".webp")}}" width="128" height="128" alt=""></section>
-<div class="bar">
+{{if not .Product}}<div class="bar">
 <nav class="chips">{{range .Chips}}<a class="chip{{if .On}} on{{end}}"{{if .On}} aria-current="true"{{end}} href="{{.Href}}">{{.Label}}</a>{{end}}</nav>
 <form class="sort" action="/" method="get">
-{{if .Cat}}<input type="hidden" name="c" value="{{.Cat}}">{{end}}{{if .Q}}<input type="hidden" name="q" value="{{.Q}}">{{end}}{{if .F}}<input type="hidden" name="f" value="{{.F}}">{{end}}{{if .Hindi}}<input type="hidden" name="lang" value="hi">{{end}}
+{{if .Cat}}<input type="hidden" name="c" value="{{.Cat}}">{{end}}{{if .All}}<input type="hidden" name="all" value="1">{{end}}{{if .Q}}<input type="hidden" name="q" value="{{.Q}}">{{end}}{{if .F}}<input type="hidden" name="f" value="{{.F}}">{{end}}{{if .Hindi}}<input type="hidden" name="lang" value="hi">{{end}}
 <label><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg><select name="sort" aria-label="{{.L.Sort}}"><option value="">{{.L.SortRec}}</option><option value="price_asc"{{if eq .Sort "price_asc"}} selected{{end}}>{{.L.SortAsc}}</option><option value="price_desc"{{if eq .Sort "price_desc"}} selected{{end}}>{{.L.SortDesc}}</option></select></label>
 <button type="submit">{{.L.Sort}}</button>
 </form>
-</div>
+</div>{{end}}
+{{if .Items}}<div class="grid{{if .Product}} one{{end}}">{{range .Items}}{{template "item" .}}{{end}}</div>
+{{if .HasMore}}<a class="more" href="{{.MoreHref}}">{{.L.More}}</a>{{end}}{{end}}
 {{end}}
-{{if .Items}}
-<div class="grid">{{range .Items}}{{template "item" .}}{{end}}</div>
-{{if .HasMore}}<a class="more" href="{{.MoreHref}}">{{.L.More}}</a>{{end}}
-{{else}}
+{{range .Shelves}}<div class="sec"><h2>{{.Label}}{{if .Count}} <small>{{.Count}}</small>{{end}}</h2><a href="{{.Href}}">{{$.L.SeeAll}} →</a></div>
+<div class="hs">{{range .Items}}{{template "item" .}}{{end}}</div>
+{{end}}
+{{if and (not .Items) (not .Shelves)}}
 <div class="none"><img src="{{asset "memo.webp"}}" width="72" height="72" alt="">
 {{if .Q}}<p>{{.L.NoneFound}} "{{.Q}}".</p>{{if .MsgWA}}<a class="ask" href="{{.MsgWA}}">{{template "wa"}}{{.L.OrAsk}}</a>{{end}}{{else}}<p>{{.L.NoneYet}}</p>{{end}}
-{{if not .Home}}<a class="more" href="{{.HomeHref}}">{{.L.SeeAll}}</a>{{end}}
+{{if not .Home}}<a class="more" href="{{.AllHref}}">{{.L.SeeAll}}</a>{{end}}
 </div>
 {{end}}
 </main>

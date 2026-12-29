@@ -374,3 +374,62 @@ func TestPublicFeatured(t *testing.T) {
 		t.Fatalf("%+v %v", one, err)
 	}
 }
+
+func TestPublicShelves_PerCategoryLimit(t *testing.T) {
+	s := OpenTest(t)
+	ctx := context.Background()
+	a, b, hc := pubCat(t, s, "A", 0, false), pubCat(t, s, "B", 1, false), pubCat(t, s, "H", 2, true)
+	for i := range 10 {
+		mustProd(t, s, a.ID, func(p *Product) { p.NameEN = fmt.Sprintf("a%02d", i) })
+	}
+	f := mustProd(t, s, a.ID, func(p *Product) { p.NameEN = "zz"; p.IsFeatured = true })
+	mustProd(t, s, a.ID, func(p *Product) { p.NameEN = "a00 hidden"; p.IsHidden = true })
+	gone := mustProd(t, s, a.ID, func(p *Product) { p.NameEN = "a00 gone" })
+	if err := s.DeleteProduct(ctx, testActor, gone.ID); err != nil {
+		t.Fatal(err)
+	}
+	bp := mustProd(t, s, b.ID, nil)
+	mustProd(t, s, hc.ID, nil)
+	got, err := s.PublicShelves(ctx, 8)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || len(got[a.ID]) != 8 || len(got[b.ID]) != 1 || got[b.ID][0].ID != bp.ID {
+		t.Fatalf("%d shelves, a=%d b=%d", len(got), len(got[a.ID]), len(got[b.ID]))
+	}
+	if got[a.ID][0].ID != f.ID || got[a.ID][1].NameEN != "a00" || got[a.ID][7].NameEN != "a06" {
+		t.Fatalf("order: %s %s %s", got[a.ID][0].NameEN, got[a.ID][1].NameEN, got[a.ID][7].NameEN)
+	}
+}
+
+func TestPublicCatalog_ProductID(t *testing.T) {
+	s := OpenTest(t)
+	a := pubCat(t, s, "A", 0, false)
+	p := mustProd(t, s, a.ID, nil)
+	mustProd(t, s, a.ID, nil)
+	h := mustProd(t, s, a.ID, func(p *Product) { p.IsHidden = true })
+	if pg := pubQ(t, s, PublicQuery{ProductID: p.ID}); !eqIDs(pubIDs(pg), p.ID) {
+		t.Fatalf("%v", pubIDs(pg))
+	}
+	if pg := pubQ(t, s, PublicQuery{ProductID: h.ID}); len(pg.Products) != 0 {
+		t.Fatalf("hidden product listed: %v", pubIDs(pg))
+	}
+}
+
+func TestPublicBrandCounts(t *testing.T) {
+	s := OpenTest(t)
+	a, hc := pubCat(t, s, "A", 0, false), pubCat(t, s, "H", 1, true)
+	alias := "milton steel"
+	mustProd(t, s, a.ID, func(p *Product) { p.NameEN = "Steel Bottle 1L"; p.SearchAliases = &alias })
+	mustProd(t, s, a.ID, func(p *Product) { p.NameEN = "MILTON Flask" })
+	mustProd(t, s, a.ID, func(p *Product) { p.NameEN = "Milton Hidden"; p.IsHidden = true })
+	mustProd(t, s, hc.ID, func(p *Product) { p.NameEN = "Milton in hidden shelf" })
+	mustProd(t, s, a.ID, func(p *Product) { p.NameEN = "Cello Pen" })
+	got, err := s.PublicBrandCounts(context.Background(), []string{"Milton", "Pratap", "Cello"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["Milton"] != 2 || got["Pratap"] != 0 || got["Cello"] != 1 {
+		t.Fatalf("%v", got)
+	}
+}

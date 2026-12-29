@@ -112,6 +112,9 @@ type iconRule struct {
 }
 
 var productIconRules = []iconRule{
+	{"cup-straw", []string{"bottle", "flask", "sipper"}},
+	{"bento", []string{"lunch", "tiffin"}},
+	{"gift", []string{"gift"}},
 	{"pencil", []string{"pencil"}},
 	{"set-square", []string{"geometry"}},
 	{"ruler", []string{"scale", "ruler"}},
@@ -126,6 +129,8 @@ var productIconRules = []iconRule{
 }
 
 var iconRules = []iconRule{
+	{"cup-straw", []string{"bottle", "flask", "sipper"}},
+	{"bento", []string{"lunch", "tiffin"}},
 	{"pencil", []string{"pen", "pencil"}},
 	{"notebook", []string{"notebook", "register", "copy"}},
 	{"books", []string{"book"}},
@@ -156,21 +161,21 @@ func offPercent(price int64, mrp *int64) int {
 type pubLabels struct {
 	Lang, Message, Switch, SwitchLang, All, Search, Go, Ask, AskPrice, More, Directions, NoneFound, NoneYet, OrAsk string
 	Tagline, S1Title, S1Sub, S1Btn, S2Title, S2Sub, S2Btn, S3Title, S3Sub, S3Btn                                   string
-	Trending, SeeAll, AllProducts, StripText, BookListMsg                                                          string
+	Trending, SeeAll, AllProducts, BookListMsg, ShopByBrand, MoreIn, Pause, Play                                   string
 	NavHome, NavCats, NavOffers, NavOrders, NavProfile                                                             string
 	OnOffer, U10, R10to50, O50, Sort, SortRec, SortAsc, SortDesc, Item, Items, Off, ResultsFor, Close              string
 }
 
 var labelsEN = pubLabels{
-	Lang: "en", Message: "Message us", Switch: "हिंदी", SwitchLang: "hi", All: "All", Search: "Search for pens, notebooks, gifts…",
+	Lang: "en", Message: "Message us", Switch: "हिंदी", SwitchLang: "hi", All: "All", Search: "Search pens, bottles, gifts…",
 	Go: "Search", Ask: "Ask on WhatsApp", AskPrice: "Ask for price", More: "More", Directions: "Directions",
 	NoneFound: "Nothing found for", NoneYet: "Nothing here yet.", OrAsk: "Ask us on WhatsApp",
 	Tagline: "Stationery · Books · Office · Gifts",
 	S1Title: "Stationery, Books & Gifts", S1Sub: "All in one place, at the best prices", S1Btn: "Shop now",
 	S2Title: "Got a school book list?", S2Sub: "Send a photo, we'll pack the whole list", S2Btn: "Send on WhatsApp",
 	S3Title: "We deliver nearby", S3Sub: "Add to cart and order on WhatsApp", S3Btn: "Start shopping",
-	Trending: "Trending this week", SeeAll: "See all", AllProducts: "All products",
-	StripText: "Send a photo on WhatsApp and we'll pack the whole list for you.", BookListMsg: "Hi, here is my school book list:",
+	Trending: "Trending this week", SeeAll: "See all", AllProducts: "All products", BookListMsg: "Hi, here is my school book list:",
+	ShopByBrand: "Shop by brand", MoreIn: "More in %s", Pause: "Pause banners", Play: "Play banners",
 	NavHome: "Home", NavCats: "Categories", NavOffers: "Offers", NavOrders: "Orders", NavProfile: "Profile",
 	OnOffer: "On offer", U10: "Under ₹10", R10to50: "₹10 – ₹50", O50: "Above ₹50",
 	Sort: "Sort", SortRec: "Recommended", SortAsc: "Price: low to high", SortDesc: "Price: high to low",
@@ -178,15 +183,15 @@ var labelsEN = pubLabels{
 }
 
 var labelsHI = pubLabels{
-	Lang: "hi", Message: "संदेश भेजें", Switch: "English", SwitchLang: "en", All: "सभी", Search: "पेन, कॉपी, गिफ़्ट खोजें…",
+	Lang: "hi", Message: "संदेश भेजें", Switch: "English", SwitchLang: "en", All: "सभी", Search: "पेन, बोतल, गिफ्ट खोजें…",
 	Go: "खोजें", Ask: "WhatsApp पर पूछें", AskPrice: "दाम पूछें", More: "और देखें", Directions: "रास्ता",
 	NoneFound: "कुछ नहीं मिला:", NoneYet: "यहाँ अभी कुछ नहीं है।", OrAsk: "WhatsApp पर हमसे पूछें",
 	Tagline: "स्टेशनरी · किताबें · ऑफ़िस · गिफ़्ट",
 	S1Title: "स्टेशनरी, किताबें और गिफ़्ट", S1Sub: "सब एक जगह, सही दाम पर", S1Btn: "देखें",
 	S2Title: "स्कूल की किताबों की लिस्ट है?", S2Sub: "फ़ोटो भेजें, पूरी लिस्ट हम तैयार करेंगे", S2Btn: "WhatsApp पर भेजें",
 	S3Title: "आस-पास डिलीवरी", S3Sub: "कार्ट में डालें, WhatsApp पर ऑर्डर करें", S3Btn: "ख़रीदारी शुरू करें",
-	Trending: "इस हफ़्ते के ख़ास", SeeAll: "सभी देखें", AllProducts: "सारा सामान",
-	StripText: "WhatsApp पर फ़ोटो भेजें, हम पूरी लिस्ट पैक कर देंगे।", BookListMsg: "नमस्ते, यह मेरी स्कूल की किताबों की लिस्ट है:",
+	Trending: "इस हफ़्ते के ख़ास", SeeAll: "सभी देखें", AllProducts: "सारा सामान", BookListMsg: "नमस्ते, यह मेरी स्कूल की किताबों की लिस्ट है:",
+	ShopByBrand: "ब्रांड से खरीदें", MoreIn: "%s में और", Pause: "बैनर रोकें", Play: "बैनर चलाएँ",
 	NavHome: "होम", NavCats: "श्रेणियाँ", NavOffers: "ऑफ़र", NavOrders: "ऑर्डर", NavProfile: "प्रोफ़ाइल",
 	OnOffer: "ऑफ़र पर", U10: "₹10 से कम", R10to50: "₹10 – ₹50", O50: "₹50 से ऊपर",
 	Sort: "छाँटें", SortRec: "सुझाए गए", SortAsc: "दाम: कम से ज़्यादा", SortDesc: "दाम: ज़्यादा से कम",
@@ -202,7 +207,7 @@ var jsEN = map[string]string{
 	"orders": "My orders", "opened": "Opened in WhatsApp", "again": "Order again", "noOrders": "No orders yet", "ordersHint": "Orders sent from this phone.",
 	"profile": "Profile", "yourName": "Your name", "saved": "Saved only on this phone.", "language": "Language",
 	"shop": "The shop", "call": "Call", "directions": "Directions", "less": "Remove one", "more": "Add one",
-	"needAddress": "Add your delivery address to send the order.",
+	"needAddress": "Add your delivery address to send the order.", "pause": "Pause banners", "play": "Play banners",
 }
 
 var jsHI = map[string]string{
@@ -213,7 +218,7 @@ var jsHI = map[string]string{
 	"orders": "मेरे ऑर्डर", "opened": "WhatsApp में खोला गया", "again": "फिर से ऑर्डर करें", "noOrders": "अभी कोई ऑर्डर नहीं", "ordersHint": "इस फ़ोन से भेजे गए ऑर्डर।",
 	"profile": "प्रोफ़ाइल", "yourName": "आपका नाम", "saved": "सिर्फ़ इसी फ़ोन में सेव होता है।", "language": "भाषा",
 	"shop": "दुकान", "call": "कॉल करें", "directions": "रास्ता", "less": "एक कम करें", "more": "एक और डालें",
-	"needAddress": "ऑर्डर भेजने के लिए डिलीवरी का पता लिखें।",
+	"needAddress": "ऑर्डर भेजने के लिए डिलीवरी का पता लिखें।", "pause": "बैनर रोकें", "play": "बैनर चलाएँ",
 }
 
 type pubLink struct {
@@ -229,15 +234,32 @@ type pubItem struct {
 	L                                           *pubLabels
 }
 
+type pubShelf struct {
+	Label, Count, Href string
+	Items              []pubItem
+}
+
+type pubPoster struct {
+	Src, Alt, Href string // Href "" = no link
+	Eager          bool
+}
+
+// shopBrands are the "Shop by brand" chips, in this order; a chip shows only when a product matches.
+// ponytail: fixed list; a table editable from the app if brands change often
+var shopBrands = []string{"Milton", "Pratap", "Imperial", "Joyful", "Cello", "Camlin", "Classmate", "Reynolds", "Natraj", "Apsara", "Faber-Castell", "Kangaro", "Fevicol", "Navneet"}
+
 type pubView struct {
 	L                                       pubLabels
 	Shop, Title, Canonical, Q, Cat, F, Sort string
-	NoIndex, HasMore, Hindi, Home           bool
+	NoIndex, HasMore, Hindi, Home, All      bool
+	Product, ShowStockSlides                bool
 	HomeHref, OfferHref, AllHref            string
-	Tiles, Cats, Chips                      []pubLink
+	Tiles, Cats, Chips, Brands              []pubLink
 	AllCount                                string
 	HeroTitle, HeroSub, HeroIcon            string
 	Trending, Items                         []pubItem
+	Shelves                                 []pubShelf
+	Posters                                 []pubPoster
 	MoreHref, SwitchHref, MsgWA, BookWA     string
 	WhatsApp, Maps                          string
 	I18n                                    map[string]string
@@ -245,19 +267,24 @@ type pubView struct {
 
 // pubParams are the page's query parameters; href keeps them in url.Values' (sorted) order.
 type pubParams struct {
-	Cat, Q, F, Sort string
-	Page            int
-	Hindi           bool
+	Cat, Q, F, Sort, P string
+	Page               int
+	All, Hindi         bool
 }
 
 func (p pubParams) href() string {
 	v := url.Values{}
 	for k, s := range map[string]string{"c": p.Cat, "q": p.Q, "f": p.F, "sort": p.Sort} {
-		if s != "" {
+		if s != "" && p.P == "" {
 			v.Set(k, s)
 		}
 	}
-	if p.Page > 1 {
+	if p.P != "" {
+		v.Set("p", p.P)
+	} else if p.All {
+		v.Set("all", "1")
+	}
+	if p.Page > 1 && p.P == "" {
 		v.Set("page", strconv.Itoa(p.Page))
 	}
 	if p.Hindi {
@@ -271,7 +298,7 @@ func (p pubParams) href() string {
 
 func (a *app) publicPage(w http.ResponseWriter, r *http.Request) {
 	qs := r.URL.Query()
-	p := pubParams{Cat: qs.Get("c"), Q: qs.Get("q"), F: qs.Get("f"), Sort: qs.Get("sort"), Hindi: qs.Get("lang") == "hi"}
+	p := pubParams{Cat: qs.Get("c"), Q: qs.Get("q"), F: qs.Get("f"), Sort: qs.Get("sort"), P: qs.Get("p"), All: qs.Get("all") == "1", Hindi: qs.Get("lang") == "hi"}
 	var err error
 	if p.Page, err = strconv.Atoi(qs.Get("page")); err != nil || p.Page < 1 {
 		p.Page = 1
@@ -287,7 +314,13 @@ func (a *app) publicPage(w http.ResponseWriter, r *http.Request) {
 	if p.Sort != "price_asc" && p.Sort != "price_desc" {
 		p.Sort = ""
 	}
-	res, err := a.d.Store.PublicCatalog(r.Context(), store.PublicQuery{CategoryID: p.Cat, Search: p.Q, Page: p.Page, Filter: p.F, Sort: p.Sort})
+	if p.P != "" {
+		p = pubParams{P: p.P, Page: 1, Hindi: p.Hindi} // a product page ignores the list parameters
+	}
+	home := p == pubParams{Page: 1, Hindi: p.Hindi}
+	p.All = !home && p.Cat == "" && p.P == "" // every list without a category is the All view; its links keep all=1
+	ctx := r.Context()
+	res, err := a.d.Store.PublicCatalog(ctx, store.PublicQuery{CategoryID: p.Cat, Search: p.Q, Page: p.Page, Filter: p.F, Sort: p.Sort, ProductID: p.P})
 	if err != nil {
 		storeErr(w, err)
 		return
@@ -308,11 +341,11 @@ func (a *app) publicPage(w http.ResponseWriter, r *http.Request) {
 	at := func(mut func(*pubParams)) string { q := pubParams{Hindi: p.Hindi}; mut(&q); return q.href() }
 	v := pubView{L: L, Hindi: p.Hindi, Shop: cfg.ShopName, Title: cfg.ShopName, Q: p.Q, Cat: p.Cat, F: p.F, Sort: p.Sort,
 		WhatsApp: cfg.ShopWhatsApp, Maps: cfg.ShopMapsURL, HasMore: res.HasMore,
-		Home:     p.Cat == "" && p.Q == "" && p.F == "" && p.Sort == "" && p.Page == 1,
-		NoIndex:  p.Q != "" || p.Page > 1 || p.F != "" || p.Sort != "",
+		Home: home, All: p.All, Product: p.P != "",
+		NoIndex:  p.Q != "" || p.Page > 1 || p.F != "" || p.Sort != "" || (p.P != "" && len(res.Products) == 0),
 		HomeHref: at(func(*pubParams) {}), OfferHref: at(func(q *pubParams) { q.F = "offer" }),
 		BookWA: waLink(cfg.ShopWhatsApp, L.BookListMsg), HeroTitle: L.AllProducts, HeroIcon: "backpack"}
-	v.AllHref = v.HomeHref + "#all"
+	v.AllHref = at(func(q *pubParams) { q.All = true })
 	catKnown, total := p.Cat == "", 0
 	for _, c := range res.Categories {
 		catKnown = catKnown || c.ID == p.Cat
@@ -352,7 +385,7 @@ func (a *app) publicPage(w http.ResponseWriter, r *http.Request) {
 	if !catKnown {
 		v.NoIndex = true
 	} else if !v.NoIndex {
-		v.Canonical = cfg.PublicBaseURL + pubParams{Cat: p.Cat}.href()
+		v.Canonical = cfg.PublicBaseURL + pubParams{Cat: p.Cat, P: p.P, All: p.All}.href()
 	}
 	sw := p
 	sw.Hindi = !p.Hindi
@@ -395,20 +428,88 @@ func (a *app) publicPage(w http.ResponseWriter, r *http.Request) {
 		}
 		return it
 	}
-	for _, pr := range res.Products {
-		v.Items = append(v.Items, item(pr))
+	cards := func(prs []store.PublicProduct, skip string, limit int) []pubItem { // shelves are always cards
+		var out []pubItem
+		for _, pr := range prs {
+			if pr.ID != skip && len(out) < limit {
+				it := item(pr)
+				it.Tiles = true
+				out = append(out, it)
+			}
+		}
+		return out
 	}
-	// Home uses the default order, featured first: when the first product isn't featured, none is, so skip the query.
-	if v.Home && len(res.Products) > 0 && res.Products[0].IsFeatured {
-		feat, err := a.d.Store.PublicFeatured(r.Context(), 12)
+	if !v.Home {
+		for _, pr := range res.Products {
+			v.Items = append(v.Items, item(pr))
+		}
+	}
+	if v.Product {
+		v.HeroSub = ""
+		if len(res.Products) == 1 {
+			pr := res.Products[0]
+			v.Items[0].Tiles = true // the product as one large card
+			v.Title += " – " + v.Items[0].Name
+			v.HeroTitle, v.HeroIcon = v.Items[0].Name, v.Items[0].Icon
+			shelves, err := a.d.Store.PublicShelves(ctx, 9)
+			if err != nil {
+				storeErr(w, err)
+				return
+			}
+			for i, c := range res.Categories {
+				if c.ID != pr.CategoryID {
+					continue
+				}
+				v.HeroSub = v.Cats[i].Label
+				if more := cards(shelves[c.ID], pr.ID, 8); len(more) > 0 {
+					v.Shelves = []pubShelf{{Label: fmt.Sprintf(L.MoreIn, v.Cats[i].Label), Href: v.Cats[i].Href, Items: more}}
+				}
+			}
+		}
+	}
+	if v.Home {
+		banners, err := a.d.Store.PublicBanners(ctx)
 		if err != nil {
 			storeErr(w, err)
 			return
 		}
-		for _, pr := range feat {
-			it := item(pr)
-			it.Tiles = true // the Trending row is always cards
-			v.Trending = append(v.Trending, it)
+		for i, b := range banners {
+			po := pubPoster{Src: "/media/" + b.Sha + ".webp", Alt: b.Title, Eager: i == 0}
+			if l, err := url.ParseQuery(strings.TrimPrefix(b.Href, "?")); err == nil && (l.Get("c") != "" || l.Get("p") != "") {
+				po.Href = at(func(q *pubParams) { q.Cat, q.P = l.Get("c"), l.Get("p") })
+			}
+			v.Posters = append(v.Posters, po)
+		}
+		v.ShowStockSlides = len(v.Posters) == 0
+		counts, err := a.d.Store.PublicBrandCounts(ctx, shopBrands)
+		if err != nil {
+			storeErr(w, err)
+			return
+		}
+		for _, b := range shopBrands {
+			if counts[b] > 0 {
+				v.Brands = append(v.Brands, pubLink{Label: b, Href: at(func(q *pubParams) { q.Q = b })})
+			}
+		}
+		shelves, err := a.d.Store.PublicShelves(ctx, 8)
+		if err != nil {
+			storeErr(w, err)
+			return
+		}
+		featured := false
+		for i, c := range res.Categories {
+			if prs := shelves[c.ID]; len(prs) > 0 {
+				featured = featured || prs[0].IsFeatured // featured first: a shelf without one first has none
+				v.Shelves = append(v.Shelves, pubShelf{Label: v.Cats[i].Label, Count: v.Cats[i].Count, Href: v.Cats[i].Href, Items: cards(prs, "", 8)})
+			}
+		}
+		if featured {
+			feat, err := a.d.Store.PublicFeatured(ctx, 12)
+			if err != nil {
+				storeErr(w, err)
+				return
+			}
+			v.Trending = cards(feat, "", 12)
 		}
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
