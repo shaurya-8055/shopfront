@@ -75,6 +75,15 @@ interface Api {
     @POST("taps") suspend fun taps(@Header("Idempotency-Key") key: String, @Body body: TapsBody): Response<TapsAcceptedDto>
     @GET("stats/top-products") suspend fun topProducts(@Query("days") days: Int = 7): Response<List<TopProductDto>>
 
+    // posters (admin)
+    @GET("banners") suspend fun banners(): Response<List<BannerDto>>
+    @POST("banners")
+    suspend fun createBanner(@Header("Idempotency-Key") key: String, @Body body: CreateBannerBody): Response<BannerDto>
+    @PATCH("banners/{id}")
+    suspend fun patchBanner(@Path("id") id: String, @Header("Idempotency-Key") key: String, @Body body: JsonObject): Response<BannerDto>
+    @DELETE("banners/{id}")
+    suspend fun deleteBanner(@Path("id") id: String, @Header("Idempotency-Key") key: String): Response<Unit>
+
     // app release feed
     @GET("app/latest") suspend fun appLatest(): Response<AppLatestDto>
 }

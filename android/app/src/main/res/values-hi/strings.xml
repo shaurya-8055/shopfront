@@ -295,4 +295,17 @@
     <string name="scan_close">बंद करें</string>
     <string name="scan_no_camera">कैमरा बंद है। Ask at the counter / काउंटर पर पूछें</string>
     <string name="shop_tagline">स्टेशनरी · किताबें · ऑफ़िस · गिफ़्ट</string>
+    <string name="admin_posters">पोस्टर</string>
+    <string name="admin_err_too_many_banners">एक साथ ज़्यादा से ज़्यादा 10 पोस्टर चालू रह सकते हैं। पहले कोई एक बंद करें।</string>
+    <string name="admin_poster_none">अभी कोई पोस्टर नहीं है।</string>
+    <string name="admin_poster_no_title">(शीर्षक नहीं)</string>
+    <string name="admin_poster_opens">खुलता है: %1$s</string>
+    <string name="admin_poster_no_link">कोई लिंक नहीं</string>
+    <string name="admin_poster_link_removed">लिंक हटा दिया गया</string>
+    <string name="admin_poster_show">वेबसाइट पर दिखाएँ</string>
+    <string name="admin_poster_up">%1$s को ऊपर ले जाएँ</string>
+    <string name="admin_poster_down">%1$s को नीचे ले जाएँ</string>
+    <string name="admin_poster_delete_desc">%1$s हटाएँ</string>
+    <string name="admin_poster_delete_q">पोस्टर %1$s हटाएँ?</string>
+    <string name="admin_poster_delete">हटाएँ</string>
 </resources>

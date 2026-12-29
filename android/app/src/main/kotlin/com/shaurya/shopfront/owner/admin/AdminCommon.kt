@@ -56,6 +56,7 @@ fun AdminErrorBox(err: AdminErr, onRetry: () -> Unit) {
                     "already_undone" -> stringResource(R.string.admin_err_already_undone)
                     "undo_expired" -> stringResource(R.string.admin_err_undo_expired)
                     "forbidden" -> stringResource(R.string.admin_err_forbidden)
+                    "too_many_banners" -> stringResource(R.string.admin_err_too_many_banners)
                     else -> stringResource(R.string.admin_err_server, err.code ?: err.status.toString())
                 }
             },

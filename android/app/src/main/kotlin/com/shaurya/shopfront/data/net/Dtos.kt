@@ -115,6 +115,26 @@ data class ChangesPage(
     @SerialName("has_more") val hasMore: Boolean,
 )
 
+@Serializable
+data class BannerDto(
+    val id: String,
+    val sha: String,
+    val title: String,
+    @SerialName("link_kind") val linkKind: String,
+    @SerialName("link_id") val linkId: String? = null,
+    @SerialName("link_label") val linkLabel: String? = null,
+    val position: Int,
+    val active: Boolean,
+)
+
+@Serializable
+data class CreateBannerBody(
+    val sha: String,
+    val title: String,
+    @SerialName("link_kind") val linkKind: String,
+    @SerialName("link_id") val linkId: String?,
+)
+
 // ---- request bodies (creates: absent optionals are omitted by explicitNulls = false) ----
 
 @Serializable

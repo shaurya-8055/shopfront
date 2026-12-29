@@ -17,6 +17,8 @@ import com.shaurya.shopfront.owner.admin.BulkPriceScreen
 import com.shaurya.shopfront.owner.admin.BulkPriceViewModel
 import com.shaurya.shopfront.owner.admin.DevicesScreen
 import com.shaurya.shopfront.owner.admin.DevicesViewModel
+import com.shaurya.shopfront.owner.admin.PostersScreen
+import com.shaurya.shopfront.owner.admin.PostersViewModel
 import com.shaurya.shopfront.owner.admin.StatsScreen
 import com.shaurya.shopfront.owner.admin.StatsViewModel
 import com.shaurya.shopfront.owner.admin.UsersScreen
@@ -46,6 +48,7 @@ sealed class Route(val key: String) {
     data object AdminUsers : Route("adminusers")
     data object AdminDevices : Route("admindevices")
     data object AdminStats : Route("adminstats")
+    data object AdminPosters : Route("adminposters")
 
     companion object {
         fun parse(entry: String): Route {
@@ -60,6 +63,7 @@ sealed class Route(val key: String) {
                 "adminusers" -> AdminUsers
                 "admindevices" -> AdminDevices
                 "adminstats" -> AdminStats
+                "adminposters" -> AdminPosters
                 else -> Catalog
             }
         }
@@ -104,13 +108,14 @@ fun OwnerNav(
         is Route.PriceHistory -> PriceHistoryScreen(historyVm(), r.productId, onBack = ::pop)
         Route.Attention -> AttentionScreen(attentionVm, onBack = ::pop)
         // Admin screens: once credentials have loaded, a non-admin who lands here is sent back (the server also refuses them).
-        Route.Admin, Route.AdminBulk, Route.AdminUsers, Route.AdminDevices, Route.AdminStats -> if (!admin) {
+        Route.Admin, Route.AdminBulk, Route.AdminUsers, Route.AdminDevices, Route.AdminStats, Route.AdminPosters -> if (!admin) {
             LaunchedEffect(top, credsLoaded) { if (credsLoaded) pop() }
         } else when (r) {
-            Route.Admin -> AdminHome(::pop, { push(Route.AdminBulk) }, { push(Route.AdminUsers) }, { push(Route.AdminDevices) }, { push(Route.AdminStats) })
+            Route.Admin -> AdminHome(::pop, { push(Route.AdminBulk) }, { push(Route.AdminUsers) }, { push(Route.AdminDevices) }, { push(Route.AdminStats) }, { push(Route.AdminPosters) })
             Route.AdminBulk -> BulkPriceScreen(hiltViewModel<BulkPriceViewModel>(key = top), ::pop)
             Route.AdminUsers -> UsersScreen(hiltViewModel<UsersViewModel>(key = top), ::pop)
             Route.AdminDevices -> DevicesScreen(hiltViewModel<DevicesViewModel>(key = top), ::pop)
+            Route.AdminPosters -> PostersScreen(hiltViewModel<PostersViewModel>(key = top), ::pop)
             else -> StatsScreen(hiltViewModel<StatsViewModel>(key = top), ::pop)
         }
     }

@@ -299,4 +299,17 @@
     <string name="scan_no_camera">Camera is off. Ask at the counter / काउंटर पर पूछें</string>
     <string name="shop_name" translatable="false">Pooja Book Dipo</string>
     <string name="shop_tagline">Stationery · Books · Office · Gifts</string>
+    <string name="admin_posters">Posters</string>
+    <string name="admin_err_too_many_banners">At most 10 posters can be on at once. Turn one off first.</string>
+    <string name="admin_poster_none">No posters yet.</string>
+    <string name="admin_poster_no_title">(no title)</string>
+    <string name="admin_poster_opens">Opens: %1$s</string>
+    <string name="admin_poster_no_link">No link</string>
+    <string name="admin_poster_link_removed">Link removed</string>
+    <string name="admin_poster_show">Show on website</string>
+    <string name="admin_poster_up">Move %1$s up</string>
+    <string name="admin_poster_down">Move %1$s down</string>
+    <string name="admin_poster_delete_desc">Delete %1$s</string>
+    <string name="admin_poster_delete_q">Delete the poster %1$s?</string>
+    <string name="admin_poster_delete">Delete</string>
 </resources>
