@@ -123,8 +123,8 @@ func TestPublic_HomeSections(t *testing.T) {
 	pubProduct(t, st, c1.ID, "Pen", nil)
 	pubProduct(t, st, c2.ID, "Mug", nil)
 	_, _, body := pubGet(t, srv, "/")
-	if !strings.Contains(body, `class="slides"`) || strings.Count(body, `class="slide"`) != 3 {
-		t.Fatalf("slides: %d", strings.Count(body, `class="slide"`))
+	if !strings.Contains(body, `class="slides"`) || strings.Count(body, `class="slide s`) != 3 {
+		t.Fatalf("slides: %d", strings.Count(body, `class="slide s`))
 	}
 	if n := strings.Count(body, `class="tile"`); n != 4 { // All + 2 visible + Offers
 		t.Fatalf("tiles = %d", n)
@@ -217,7 +217,7 @@ func TestPublic_NoWhatsAppHidesOrdering(t *testing.T) {
 	c := pubCategory(t, st, "C", "TILES", false)
 	pubProduct(t, st, c.ID, "Pen", nil)
 	_, _, body := pubGet(t, srv, "/")
-	if !strings.Contains(body, `data-wa=""`) || strings.Count(body, `class="slide"`) != 1 {
+	if !strings.Contains(body, `data-wa=""`) || strings.Count(body, `class="slide s`) != 1 {
 		t.Fatal("data-wa or slides")
 	}
 	for _, bad := range []string{"cartslot", `class="ask"`, "wa.me", `class="strip"`, `href="#orders"`} {
@@ -718,7 +718,7 @@ func TestPublic_Posters(t *testing.T) {
 	c := pubCategory(t, st, "Bottles", "TILES", false)
 	p := pubProduct(t, st, c.ID, "Flask", nil)
 	_, _, body := pubGet(t, srv, "/")
-	if strings.Count(body, `class="slide"`) != 3 || strings.Contains(body, `class="slide poster"`) {
+	if strings.Count(body, `class="slide s`) != 3 || strings.Contains(body, `class="slide poster"`) {
 		t.Fatal("no posters: the three built-in slides")
 	}
 	h := pubProduct(t, st, c.ID, "Jar", nil)
@@ -743,7 +743,7 @@ func TestPublic_Posters(t *testing.T) {
 	if a, b := strings.Index(body, "s1.webp"), strings.Index(body, "s4.webp"); a < 0 || a > b {
 		t.Error("posters out of order")
 	}
-	if strings.Count(body, `class="slide"`) != 1 || strings.Contains(body, "Stationery, Books &amp; Gifts") || !strings.Contains(body, "Got a school book list?") {
+	if strings.Count(body, `class="slide s`) != 1 || strings.Contains(body, "Stationery, Books &amp; Gifts") || !strings.Contains(body, "Got a school book list?") {
 		t.Fatal("with posters only the school-list slide stays")
 	}
 	if i, j := strings.Index(body, "s4.webp"), strings.Index(body, "Got a school book list?"); i > j {
@@ -773,5 +773,26 @@ func TestPublic_HindiLinks(t *testing.T) {
 	_, _, body = pubGet(t, srv, "/?all=1&lang=hi&page=1")
 	if !strings.Contains(body, `href="/?all=1&amp;f=offer&amp;lang=hi"`) {
 		t.Error("all view chips keep lang=hi")
+	}
+}
+
+func TestPublic_PauseButtonMarkup(t *testing.T) {
+	srv, _ := newPublicServer(t, waCfg)
+	pause := regexp.MustCompile(`<button class="pause" type="button" aria-pressed="false" aria-label="([^"]+)" hidden>`)
+	_, _, body := pubGet(t, srv, "/")
+	if m := pause.FindStringSubmatch(body); m == nil || m[1] != "Pause banners" {
+		t.Fatal("three slides: a hidden pause button labelled Pause banners")
+	}
+	if _, _, body = pubGet(t, srv, "/?lang=hi"); pause.FindStringSubmatch(body) == nil || pause.FindStringSubmatch(body)[1] != "बैनर रोकें" {
+		t.Fatal("hindi pause label")
+	}
+	if _, _, body = pubGet(t, srv, "/?all=1"); strings.Contains(body, `class="pause"`) {
+		t.Fatal("no carousel, no pause button")
+	}
+	// one poster and no WhatsApp number: a single slide, so no button
+	one, st1 := newPublicServer(t, nil)
+	pubBanner(t, st1, "s1", "", "NONE", nil)
+	if _, _, body = pubGet(t, one, "/"); strings.Count(body, `<section class="slide`) != 1 || strings.Contains(body, `class="pause"`) {
+		t.Fatal("single slide must have no pause button")
 	}
 }

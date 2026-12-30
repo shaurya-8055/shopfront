@@ -56,7 +56,8 @@ func TestAssets_Budgets(t *testing.T) {
 	if err1 != nil || err2 != nil {
 		t.Skip("scripts not present yet")
 	}
-	if len(app)+len(cart) > 15*1024 {
+	// 16 KiB since the carousel pause button and "+ Add" pill (was 15 KiB, 46 bytes to spare)
+	if len(app)+len(cart) > 16*1024 {
 		t.Errorf("scripts are %d bytes", len(app)+len(cart))
 	}
 }

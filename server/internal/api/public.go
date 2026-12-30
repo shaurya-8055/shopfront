@@ -207,7 +207,7 @@ var jsEN = map[string]string{
 	"orders": "My orders", "opened": "Opened in WhatsApp", "again": "Order again", "noOrders": "No orders yet", "ordersHint": "Orders sent from this phone.",
 	"profile": "Profile", "yourName": "Your name", "saved": "Saved only on this phone.", "language": "Language",
 	"shop": "The shop", "call": "Call", "directions": "Directions", "less": "Remove one", "more": "Add one",
-	"needAddress": "Add your delivery address to send the order.", "pause": "Pause banners", "play": "Play banners",
+	"needAddress": "Add your delivery address to send the order.", "pause": "Pause banners", "play": "Play banners", "addBtn": "+ Add",
 }
 
 var jsHI = map[string]string{
@@ -218,7 +218,7 @@ var jsHI = map[string]string{
 	"orders": "मेरे ऑर्डर", "opened": "WhatsApp में खोला गया", "again": "फिर से ऑर्डर करें", "noOrders": "अभी कोई ऑर्डर नहीं", "ordersHint": "इस फ़ोन से भेजे गए ऑर्डर।",
 	"profile": "प्रोफ़ाइल", "yourName": "आपका नाम", "saved": "सिर्फ़ इसी फ़ोन में सेव होता है।", "language": "भाषा",
 	"shop": "दुकान", "call": "कॉल करें", "directions": "रास्ता", "less": "एक कम करें", "more": "एक और डालें",
-	"needAddress": "ऑर्डर भेजने के लिए डिलीवरी का पता लिखें।", "pause": "बैनर रोकें", "play": "बैनर चलाएँ",
+	"needAddress": "ऑर्डर भेजने के लिए डिलीवरी का पता लिखें।", "pause": "बैनर रोकें", "play": "बैनर चलाएँ", "addBtn": "+ जोड़ें",
 }
 
 type pubLink struct {
@@ -253,6 +253,7 @@ type pubView struct {
 	Shop, Title, Canonical, Q, Cat, F, Sort string
 	NoIndex, HasMore, Hindi, Home, All      bool
 	Product, ShowStockSlides                bool
+	Slides                                  int
 	HomeHref, OfferHref, AllHref            string
 	Tiles, Cats, Chips, Brands              []pubLink
 	AllCount                                string
@@ -481,6 +482,16 @@ func (a *app) publicPage(w http.ResponseWriter, r *http.Request) {
 			v.Posters = append(v.Posters, po)
 		}
 		v.ShowStockSlides = len(v.Posters) == 0
+		v.Slides = len(v.Posters) // the template's slides: posters, S1 without posters, then S2 (+ S3) with WhatsApp
+		if v.ShowStockSlides {
+			v.Slides++
+		}
+		if cfg.ShopWhatsApp != "" {
+			v.Slides++
+			if v.ShowStockSlides {
+				v.Slides++
+			}
+		}
 		counts, err := a.d.Store.PublicBrandCounts(ctx, shopBrands)
 		if err != nil {
 			storeErr(w, err)

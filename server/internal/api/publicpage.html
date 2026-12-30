@@ -36,15 +36,16 @@
 <a class="shade" href="#_" tabindex="-1" aria-hidden="true"></a>
 <main>
 {{if .Home}}
-<div class="slides">
+<div class="car"><div class="slides">
 {{range .Posters}}<section class="slide poster">{{if .Href}}<a href="{{.Href}}">{{end}}<img src="{{.Src}}" width="1200" height="600"{{if not .Eager}} loading="lazy"{{end}} alt="{{.Alt}}">{{if .Href}}</a>{{end}}</section>
-{{end}}{{if .ShowStockSlides}}<section class="slide"><div class="sx"><h2>{{.L.S1Title}}</h2><p>{{.L.S1Sub}}</p><a class="bbtn" href="{{.AllHref}}">{{.L.S1Btn}} →</a></div>
+{{end}}{{if .ShowStockSlides}}<section class="slide s1"><div class="sx"><h2>{{.L.S1Title}}</h2><p>{{.L.S1Sub}}</p><a class="bbtn" href="{{.AllHref}}">{{.L.S1Btn}} →</a></div>
 <img class="i1" src="{{asset "books.webp"}}" width="128" height="128" alt=""><img class="i2" src="{{asset "pencil.webp"}}" width="128" height="128" alt=""><img class="i3" src="{{asset "gift.webp"}}" width="128" height="128" alt=""></section>
-{{end}}{{if .WhatsApp}}<section class="slide"><div class="sx"><h2>{{.L.S2Title}}</h2><p>{{.L.S2Sub}}</p><a class="bbtn" href="{{.BookWA}}">{{.L.S2Btn}} →</a></div>
+{{end}}{{if .WhatsApp}}<section class="slide s2"><div class="sx"><h2>{{.L.S2Title}}</h2><p>{{.L.S2Sub}}</p><a class="bbtn" href="{{.BookWA}}">{{.L.S2Btn}} →</a></div>
 <img class="i1" src="{{asset "backpack.webp"}}" width="128" height="128" loading="lazy" alt=""><img class="i2" src="{{asset "memo.webp"}}" width="128" height="128" loading="lazy" alt=""><img class="i3" src="{{asset "open-book.webp"}}" width="128" height="128" loading="lazy" alt=""></section>
-{{if .ShowStockSlides}}<section class="slide"><div class="sx"><h2>{{.L.S3Title}}</h2><p>{{.L.S3Sub}}</p><a class="bbtn" href="{{.AllHref}}">{{.L.S3Btn}} →</a></div>
+{{if .ShowStockSlides}}<section class="slide s3"><div class="sx"><h2>{{.L.S3Title}}</h2><p>{{.L.S3Sub}}</p><a class="bbtn" href="{{.AllHref}}">{{.L.S3Btn}} →</a></div>
 <img class="i1" src="{{asset "notebook.webp"}}" width="128" height="128" loading="lazy" alt=""><img class="i2" src="{{asset "crayon.webp"}}" width="128" height="128" loading="lazy" alt=""><img class="i3" src="{{asset "scissors.webp"}}" width="128" height="128" loading="lazy" alt=""></section>{{end}}{{end}}
-</div>
+</div>{{if gt .Slides 1}}
+<button class="pause" type="button" aria-pressed="false" aria-label="{{index .I18n "pause"}}" hidden><svg class="ip" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg><svg class="iy" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z"/></svg></button>{{end}}</div>
 <nav class="tiles" aria-label="{{.L.NavCats}}">{{range .Tiles}}<a class="tile" href="{{.Href}}">{{if .Icon}}<img src="{{asset (print .Icon ".webp")}}" width="40" height="40" alt="">{{else}}{{template "grid"}}{{end}}<span>{{.Label}}</span></a>{{end}}</nav>
 {{if .Brands}}<div class="sec"><h2>{{.L.ShopByBrand}}</h2></div>
 <nav class="chips brands" aria-label="{{.L.ShopByBrand}}">{{range .Brands}}<a class="chip" href="{{.Href}}">{{.Label}}</a>{{end}}</nav>{{end}}
@@ -99,13 +100,13 @@
 {{define "wa"}}<svg class="wa" width="18" height="18" viewBox="0 0 24 24" fill="#25D366" fill-rule="evenodd" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.3-.8-2.7-1.1-4.4-3.9-4.6-4.1-.1-.2-1.1-1.4-1.1-2.7s.7-1.9.9-2.2c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.6 2.1 1.1 1 2 1.3 2.3 1.4.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.1.1.6-.2 1.2z"/></svg>{{end}}
 {{define "price"}}<span class="p">{{if .Price}}<b>{{.Price}}</b>{{if .Suffix}}<small> {{.Suffix}}</small>{{end}}{{if .MRP}}<s>{{.MRP}}</s>{{end}}{{else}}<span class="ap">{{.L.AskPrice}}</span>{{end}}</span>{{end}}
 {{define "item"}}{{if .Tiles}}<div class="card" data-id="{{.ID}}" data-name="{{.Name}}"{{if .Orderable}} data-price="{{.PricePaise}}"{{end}} data-unit="{{.Unit}}" data-thumb="{{.Thumb}}">
-{{if .Off}}<span class="off">{{.Off}}</span>{{end}}<div class="im">{{if .Medium}}<img src="/media/{{.Medium}}.webp" width="300" height="300" loading="lazy" alt="">{{else}}<img class="ic" src="{{asset (print .Icon ".webp")}}" width="128" height="128" loading="lazy" alt="">{{end}}</div>
+{{if .Off}}<span class="off">{{.Off}}</span>{{end}}<div class="im{{if not .Medium}} ici{{end}}">{{if .Medium}}<img src="/media/{{.Medium}}.webp" width="300" height="300" loading="lazy" alt="">{{else}}<img class="ic" src="{{asset (print .Icon ".webp")}}" width="128" height="128" loading="lazy" alt="">{{end}}</div>
 <div class="n">{{.Name}}</div><div class="u">{{.Pack}}</div>
 <div class="pr">{{template "price" .}}{{if .Orderable}}<span class="cartslot"></span>{{end}}</div>
 {{if .WA}}<a class="ask" href="{{.WA}}">{{template "wa"}}{{.L.Ask}}</a>{{end}}
 </div>
 {{else}}<div class="row" data-id="{{.ID}}" data-name="{{.Name}}"{{if .Orderable}} data-price="{{.PricePaise}}"{{end}} data-unit="{{.Unit}}" data-thumb="{{.Thumb}}">
-<div class="th">{{if .Thumb}}<img src="/media/{{.Thumb}}.webp" width="56" height="56" loading="lazy" alt="">{{else}}<img class="ic" src="{{asset (print .Icon ".webp")}}" width="128" height="128" loading="lazy" alt="">{{end}}</div>
+<div class="th{{if not .Thumb}} ici{{end}}">{{if .Thumb}}<img src="/media/{{.Thumb}}.webp" width="56" height="56" loading="lazy" alt="">{{else}}<img class="ic" src="{{asset (print .Icon ".webp")}}" width="128" height="128" loading="lazy" alt="">{{end}}</div>
 <div class="b"><div class="n">{{.Name}}</div>{{if .Pack}}<div class="u">{{.Pack}}</div>{{end}}<div>{{template "price" .}}{{if .Off}}<span class="off">{{.Off}}</span>{{end}}</div></div>
 {{if .Orderable}}<span class="cartslot"></span>{{end}}{{if .WA}}<a class="ask" href="{{.WA}}">{{template "wa"}}{{.L.Ask}}</a>{{end}}
 </div>
