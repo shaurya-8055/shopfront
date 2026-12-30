@@ -85,6 +85,8 @@ import com.shaurya.shopfront.data.net.BannerDto
 import com.shaurya.shopfront.data.net.CreateBannerBody
 import com.shaurya.shopfront.data.net.call
 import com.shaurya.shopfront.data.net.patchOf
+import com.shaurya.shopfront.display.title
+import com.shaurya.shopfront.display.isHindi
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -280,6 +282,7 @@ class PosterEditViewModel @Inject constructor(private val api: Api, private val 
 
     /** The key is kept only after a network failure; any server answer (a 409 is stored under its key) drops it. */
     private suspend fun send(intent: String, request: suspend (String) -> retrofit2.Response<BannerDto>) {
+        keys.dropOthers(intent)
         val r = call { request(keys.keyFor(intent)) }
         if (r !is ApiResult.Network) keys.done(intent)
         error = r.err()
@@ -341,6 +344,7 @@ fun PosterEditScreen(vm: PosterEditViewModel, bannerId: String?, onClose: () -> 
             if (vm.error == null) Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             return@AdminScaffold
         }
+        val hindi = isHindi()
         val cats by remember { vm.categories }.collectAsStateWithLifecycle(emptyList())
         val found by remember(vm.query) { vm.products(vm.query) }.collectAsStateWithLifecycle(emptyList())
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -372,13 +376,17 @@ fun PosterEditScreen(vm: PosterEditViewModel, bannerId: String?, onClose: () -> 
                 vm.linkLabel?.let { Text(stringResource(R.string.admin_poster_opens, it), Modifier.padding(top = 8.dp)) }
             } }
             when (vm.linkKind) {
-                "CATEGORY" -> items(cats, key = { it.id }) { c -> Choice(c.nameEn, vm.linkId == c.id) { vm.linkCategory(c.id, c.nameEn) } }
+                "CATEGORY" -> items(cats, key = { it.id }) { c ->
+                    val name = c.title(hindi)
+                    Choice(name, vm.linkId == c.id) { vm.linkCategory(c.id, name) }
+                }
                 "PRODUCT" -> {
                     item {
                         OutlinedTextField(vm.query, { vm.query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.admin_poster_search)) })
                     }
                     items(found.take(30), key = { it.product.id }) { p ->
-                        Choice(p.product.nameEn, vm.linkId == p.product.id) { vm.linkProduct(p.product.id, p.product.nameEn) }
+                        val name = p.product.title(hindi)
+                        Choice(name, vm.linkId == p.product.id) { vm.linkProduct(p.product.id, name) }
                     }
                 }
             }
@@ -408,7 +416,8 @@ private fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
 private fun ExistingImage(vm: PosterEditViewModel) {
     val sha = vm.originalSha
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (sha != null) AsyncImage(photoModel(LocalContext.current, sha), null, Modifier.fillMaxWidth().aspectRatio(2f).clip(RoundedCornerShape(8.dp)))
+        val desc = vm.title.ifBlank { stringResource(R.string.admin_poster_image) }
+        if (sha != null) AsyncImage(photoModel(LocalContext.current, sha), desc, Modifier.fillMaxWidth().aspectRatio(2f).clip(RoundedCornerShape(8.dp)))
         Text(stringResource(R.string.admin_poster_new_image_note), style = MaterialTheme.typography.bodySmall)
     }
 }

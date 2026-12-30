@@ -296,6 +296,9 @@
     <string name="scan_no_camera">कैमरा बंद है। Ask at the counter / काउंटर पर पूछें</string>
     <string name="shop_tagline">स्टेशनरी · किताबें · ऑफ़िस · गिफ़्ट</string>
     <string name="admin_posters">पोस्टर</string>
+    <string name="admin_err_link_gone">वह श्रेणी या सामान अब नहीं है।</string>
+    <string name="admin_err_check_form">कृपया फ़ॉर्म जाँचें।</string>
+    <string name="admin_poster_image">पोस्टर की फ़ोटो</string>
     <string name="admin_err_too_many_banners">एक साथ ज़्यादा से ज़्यादा 10 पोस्टर चालू रह सकते हैं। पहले कोई एक बंद करें।</string>
     <string name="admin_poster_none">अभी कोई पोस्टर नहीं है।</string>
     <string name="admin_poster_no_title">(शीर्षक नहीं)</string>

@@ -1,6 +1,9 @@
 package com.shaurya.shopfront.owner.admin
 
+import com.shaurya.shopfront.R
 import com.shaurya.shopfront.data.net.Api
+import com.shaurya.shopfront.data.net.ApiResult
+import com.shaurya.shopfront.data.net.parseApiError
 import com.shaurya.shopfront.data.net.BannerDto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -116,6 +119,23 @@ class PostersViewModelTest {
         v.delete("c")
         assertEquals(f.patches[0].second, f.patches[1].second)
         assertEquals(f.deletes[0].second, f.deletes[1].second)
+    }
+
+    @Test fun aNewSwitchForgetsTheKeptKeyOfTheOppositeOne() {
+        val f = Fake(); val v = loaded(f)
+        f.offline = true
+        v.setActive("a", false) // reply lost, key kept
+        f.offline = false
+        v.setActive("a", true)
+        v.setActive("a", false) // a new intent: the old key would only replay the old reply
+        assertNotEquals(f.patches[0].second, f.patches[2].second)
+    }
+
+    @Test fun errorsNameAGoneLinkAndOtherBadFields() {
+        fun res(body: String) = adminErrRes(ApiResult.Http(422, parseApiError(body)).err() as AdminErr.Server)
+        assertEquals(R.string.admin_err_link_gone, res("""{"error":{"code":"validation","message":"m","field":"link_id"}}"""))
+        assertEquals(R.string.admin_err_check_form, res("""{"error":{"code":"validation","message":"m","field":"title"}}"""))
+        assertNull(res("""{"error":{"code":"boom","message":"m"}}"""))
     }
 
     @Test fun deleteRemovesTheRow() {

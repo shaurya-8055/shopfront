@@ -300,6 +300,9 @@
     <string name="shop_name" translatable="false">Pooja Book Dipo</string>
     <string name="shop_tagline">Stationery · Books · Office · Gifts</string>
     <string name="admin_posters">Posters</string>
+    <string name="admin_err_link_gone">That category or product no longer exists.</string>
+    <string name="admin_err_check_form">Please check the form.</string>
+    <string name="admin_poster_image">Poster image</string>
     <string name="admin_err_too_many_banners">At most 10 posters can be on at once. Turn one off first.</string>
     <string name="admin_poster_none">No posters yet.</string>
     <string name="admin_poster_no_title">(no title)</string>

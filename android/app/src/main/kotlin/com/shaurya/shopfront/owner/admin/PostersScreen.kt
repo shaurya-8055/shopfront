@@ -108,6 +108,7 @@ class PostersViewModel @Inject constructor(private val api: Api) : ViewModel() {
         busy = true
         viewModelScope.launch {
             try {
+                keys.dropOthers(intent)
                 val r = call { send(keys.keyFor(intent)) }
                 error = r.err()
                 if (r !is ApiResult.Network) keys.done(intent)
