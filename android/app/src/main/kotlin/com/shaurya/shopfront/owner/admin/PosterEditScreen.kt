@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,6 +43,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +73,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import coil3.compose.AsyncImage
 import com.shaurya.shopfront.R
+import com.shaurya.shopfront.camera.EncodedImage
 import com.shaurya.shopfront.camera.WebpEncoder
 import com.shaurya.shopfront.camera.decodeGalleryImage
 import com.shaurya.shopfront.core.photoModel
@@ -85,6 +88,7 @@ import com.shaurya.shopfront.data.net.patchOf
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -129,6 +133,7 @@ class PosterEditViewModel @Inject constructor(private val api: Api, private val 
     var askDiscard by mutableStateOf(false); private set
     var closed by mutableStateOf(false); private set
     private val keys = IntentKeys()
+    private var decodeJob: Job? = null
 
     val isEdit get() = bannerId != null
     val originalSha get() = original?.sha
@@ -165,20 +170,20 @@ class PosterEditViewModel @Inject constructor(private val api: Api, private val 
     fun pickImage(decode: suspend () -> Bitmap) {
         source = null // let the old picture go before the new one decodes
         unreadable = false; tooLarge = false; decoding = true
-        viewModelScope.launch {
+        decodeJob?.cancel()
+        decodeJob = viewModelScope.launch {
             try {
                 val b = decode()
                 crop = CropState()
                 source = b
             } catch (e: CancellationException) {
-                throw e
+                throw e // a newer pick or release() took over; it owns [decoding]
             } catch (e: Exception) {
                 unreadable = true
             } catch (e: OutOfMemoryError) {
                 unreadable = true
-            } finally {
-                decoding = false
             }
+            decoding = false
         }
     }
 
@@ -198,15 +203,32 @@ class PosterEditViewModel @Inject constructor(private val api: Api, private val 
     fun linkCategory(id: String, name: String) { linkKind = "CATEGORY"; linkId = id; linkLabel = name }
     fun linkProduct(id: String, name: String) { linkKind = "PRODUCT"; linkId = id; linkLabel = name }
 
-    fun back() { if (dirty) askDiscard = true else closed = true }
+    /** Back waits while a save is running: closing would not stop it, so a discarded poster could still appear. */
+    fun back() {
+        if (busy) return
+        if (dirty) askDiscard = true else close()
+    }
+
     fun keepEditing() { askDiscard = false }
-    fun discard() { askDiscard = false; closed = true }
+    fun discard() { if (!busy) { askDiscard = false; close() } }
+
+    private fun close() { release(); closed = true }
+
+    /**
+     * Drops the picture (up to 4096×4096, ~67 MB). The view model outlives the screen in the activity's store
+     * (its key is unique per visit), so this runs when the screen closes, saves, or leaves composition.
+     */
+    fun release() {
+        decodeJob?.cancel()
+        decoding = false
+        source = null
+    }
 
     /** Retry after an error: reload an edit that never loaded, else save again. */
-    fun retry(render: suspend () -> ByteArray?) { val id = bannerId; if (id != null && original == null) fetch(id) else save(render) }
+    fun retry(render: suspend () -> EncodedImage?) { val id = bannerId; if (id != null && original == null) fetch(id) else save(render) }
 
     /** [render] gives the framed picture as WebP (null: over 2 MB even at quality 60); only a new poster calls it. */
-    fun save(render: suspend () -> ByteArray?) {
+    fun save(render: suspend () -> EncodedImage?) {
         if (busy || !linkReady) return
         busy = true; error = null; tooLarge = false
         viewModelScope.launch {
@@ -219,9 +241,19 @@ class PosterEditViewModel @Inject constructor(private val api: Api, private val 
         }
     }
 
-    private suspend fun create(render: suspend () -> ByteArray?) {
-        val bytes = render() ?: run { tooLarge = true; return }
-        val sha = WebpEncoder.sha256Hex(bytes)
+    private suspend fun create(render: suspend () -> EncodedImage?) {
+        // Review Focus 5: running out of memory or a failed encode says "Image too large" instead of crashing.
+        val img = try {
+            render()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        } catch (e: OutOfMemoryError) {
+            null
+        } ?: run { tooLarge = true; return }
+        val bytes = img.bytes
+        val sha = img.sha256
         val media = "media|$sha"
         val up = call { api.putMedia(sha, keys.keyFor(media), bytes.toRequestBody("image/webp".toMediaType())) }
         if (up !is ApiResult.Network) keys.done(media)
@@ -241,7 +273,7 @@ class PosterEditViewModel @Inject constructor(private val api: Api, private val 
             }
             if (active != o.active) add("active" to active)
         }
-        if (fields.isEmpty()) { saved = true; return }
+        if (fields.isEmpty()) { release(); saved = true; return }
         val body = patchOf(*fields.toTypedArray())
         send("${o.id}|$body") { api.patchBanner(o.id, it, body) }
     }
@@ -251,15 +283,15 @@ class PosterEditViewModel @Inject constructor(private val api: Api, private val 
         val r = call { request(keys.keyFor(intent)) }
         if (r !is ApiResult.Network) keys.done(intent)
         error = r.err()
-        if (r is ApiResult.Ok) saved = true
+        if (r is ApiResult.Ok) { release(); saved = true }
     }
 }
 
 /**
- * Draws what the frame shows onto a white 1200×600 picture and encodes it as WebP at quality 80, then 70, then 60;
- * null when it is still over 2 MB. Call off the main thread.
+ * Draws what the frame shows onto a white 1200×600 picture and encodes it as WebP at quality 80, then 70, then 60,
+ * with its sha256; null when it is still over 2 MB. Call off the main thread.
  */
-fun renderPoster(src: Bitmap, crop: CropState): ByteArray? {
+fun renderPoster(src: Bitmap, crop: CropState): EncodedImage? {
     val r = PosterCrop.srcRect(crop, src.width, src.height)
     val k = PosterCrop.OUT_W / r.width
     val v = r.intersect(Rect(0f, 0f, src.width.toFloat(), src.height.toFloat()))
@@ -273,7 +305,9 @@ fun renderPoster(src: Bitmap, crop: CropState): ByteArray? {
             // ponytail: one bilinear pass; a 4096 px source shrunk 3× can shimmer on fine text. Downscale in halves if it shows.
             canvas.drawBitmap(src, s, d, Paint(Paint.FILTER_BITMAP_FLAG))
         }
-        for (q in listOf(80, 70, 60)) WebpEncoder.encode(out, q).let { if (it.size <= WebpEncoder.MAX_BYTES) return it }
+        for (q in listOf(80, 70, 60)) WebpEncoder.encode(out, q).let {
+            if (it.size <= WebpEncoder.MAX_BYTES) return EncodedImage(PosterCrop.OUT_W, it, WebpEncoder.sha256Hex(it))
+        }
         return null
     } finally {
         out.recycle()
@@ -289,14 +323,17 @@ fun PosterEditScreen(vm: PosterEditViewModel, bannerId: String?, onClose: () -> 
     if (vm.askDiscard) AlertDialog(
         onDismissRequest = vm::keepEditing,
         title = { Text(stringResource(R.string.owner_discard_q)) },
-        confirmButton = { Button(onClick = vm::discard) { Text(stringResource(R.string.owner_discard)) } },
+        confirmButton = { Button(onClick = vm::discard, enabled = !vm.busy) { Text(stringResource(R.string.owner_discard)) } },
         dismissButton = { TextButton(onClick = vm::keepEditing) { Text(stringResource(R.string.owner_keep_editing)) } },
     )
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) vm.pickImage { decodeGalleryImage(context, uri, MAX_DECODE) }
     }
     val choose = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-    val render: suspend () -> ByteArray? = { vm.source?.let { b -> withContext(Dispatchers.Default) { renderPoster(b, vm.crop) } } }
+    val render: suspend () -> EncodedImage? = { vm.source?.let { b -> withContext(Dispatchers.Default) { renderPoster(b, vm.crop) } } }
+    // Leaving the screen frees the picture; a rotation keeps it (the view model and its edits survive that).
+    val activity = LocalActivity.current
+    DisposableEffect(vm) { onDispose { if (activity?.isChangingConfigurations != true) vm.release() } }
 
     AdminScaffold(stringResource(if (bannerId == null) R.string.admin_poster_new else R.string.admin_poster_edit), vm::back) {
         vm.error?.let { AdminErrorBox(it) { vm.retry(render) } }

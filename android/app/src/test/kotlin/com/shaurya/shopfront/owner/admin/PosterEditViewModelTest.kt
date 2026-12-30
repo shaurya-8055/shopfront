@@ -1,9 +1,12 @@
 package com.shaurya.shopfront.owner.admin
 
+import android.graphics.Bitmap
+import com.shaurya.shopfront.camera.EncodedImage
 import com.shaurya.shopfront.data.net.Api
 import com.shaurya.shopfront.data.net.BannerDto
 import com.shaurya.shopfront.data.net.CreateBannerBody
 import com.shaurya.shopfront.data.net.MediaPutDto
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -17,6 +20,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -68,7 +72,13 @@ class PosterEditViewModelTest {
     @After fun tearDown() = Dispatchers.resetMain()
 
     private fun vm(f: Fake, id: String? = null) = PosterEditViewModel(f, { error("no catalogue in this test") }).also { it.load(id) }
-    private fun PosterEditViewModel.saveImage() = save { webp }
+    private fun PosterEditViewModel.saveImage() = save { EncodedImage(1200, webp, sha) }
+
+    /** A Bitmap without its (stubbed) constructor: the view model only holds it, never draws it, in these tests. */
+    private fun bitmap(): Bitmap {
+        val u = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null)
+        return u.javaClass.getMethod("allocateInstance", Class::class.java).invoke(u, Bitmap::class.java) as Bitmap
+    }
 
     @Test fun saveWithNoLinkUploadsThenCreatesWithoutALinkId() {
         val f = Fake(); val v = vm(f)
@@ -147,6 +157,57 @@ class PosterEditViewModelTest {
         v.back()
         assertFalse(v.askDiscard)
         assertTrue(v.closed)
+    }
+
+    @Test fun aSavedPosterLetsGoOfItsPicture() {
+        val v = vm(Fake())
+        v.pickImage { bitmap() }
+        assertNotNull(v.source)
+        v.saveImage()
+        assertTrue(v.saved)
+        assertNull(v.source)
+    }
+
+    @Test fun discardingLetsGoOfThePicture() {
+        val v = vm(Fake())
+        v.pickImage { bitmap() }
+        v.back()
+        assertTrue(v.askDiscard)
+        v.discard()
+        assertTrue(v.closed)
+        assertNull(v.source)
+    }
+
+    @Test fun releaseDropsThePicture() {
+        val v = vm(Fake())
+        v.pickImage { bitmap() }
+        v.release()
+        assertNull(v.source)
+    }
+
+    @Test fun aRenderThatFailsOrRunsOutOfMemorySaysTooLargeInsteadOfCrashing() {
+        for (boom in listOf<suspend () -> EncodedImage?>({ throw IllegalStateException("compress failed") }, { throw OutOfMemoryError() })) {
+            val f = Fake(); val v = vm(f)
+            v.save(boom)
+            assertTrue(v.tooLarge)
+            assertFalse(v.busy)
+            assertTrue(f.puts.isEmpty())
+        }
+    }
+
+    @Test fun backAndDiscardWaitWhileASaveIsRunning() {
+        val gate = CompletableDeferred<Unit>()
+        val f = Fake(); val v = vm(f)
+        v.editTitle("Diwali")
+        v.save { gate.await(); EncodedImage(1200, webp, sha) }
+        assertTrue(v.busy)
+        v.back()
+        assertFalse(v.askDiscard)
+        v.discard()
+        assertFalse(v.closed)
+        gate.complete(Unit)
+        assertTrue(v.saved)
+        assertEquals(1, f.creates.size)
     }
 
     @Test fun editLoadsThePosterAndIsCleanUntilChanged() {
