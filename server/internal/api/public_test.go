@@ -767,8 +767,8 @@ func TestPublic_HindiLinks(t *testing.T) {
 		}
 	}
 	m := i18nOf(t, body)
-	if m["pause"] != "बैनर रोकें" || m["play"] != "बैनर चलाएँ" {
-		t.Error("pause/play labels")
+	if m["pause"] != "बैनर रोकें" {
+		t.Error("pause label")
 	}
 	_, _, body = pubGet(t, srv, "/?all=1&lang=hi&page=1")
 	if !strings.Contains(body, `href="/?all=1&amp;f=offer&amp;lang=hi"`) {

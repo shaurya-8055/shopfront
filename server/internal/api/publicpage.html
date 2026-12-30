@@ -36,7 +36,8 @@
 <a class="shade" href="#_" tabindex="-1" aria-hidden="true"></a>
 <main>
 {{if .Home}}
-<div class="car"><div class="slides">
+<div class="car">{{if gt .Slides 1}}<button class="pause" type="button" aria-pressed="false" aria-label="{{index .I18n "pause"}}" hidden><svg class="ip" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg><svg class="iy" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z"/></svg></button>{{end}}
+<div class="slides">
 {{range .Posters}}<section class="slide poster">{{if .Href}}<a href="{{.Href}}">{{end}}<img src="{{.Src}}" width="1200" height="600"{{if not .Eager}} loading="lazy"{{end}} alt="{{.Alt}}">{{if .Href}}</a>{{end}}</section>
 {{end}}{{if .ShowStockSlides}}<section class="slide s1"><div class="sx"><h2>{{.L.S1Title}}</h2><p>{{.L.S1Sub}}</p><a class="bbtn" href="{{.AllHref}}">{{.L.S1Btn}} →</a></div>
 <img class="i1" src="{{asset "books.webp"}}" width="128" height="128" alt=""><img class="i2" src="{{asset "pencil.webp"}}" width="128" height="128" alt=""><img class="i3" src="{{asset "gift.webp"}}" width="128" height="128" alt=""></section>
@@ -44,8 +45,7 @@
 <img class="i1" src="{{asset "backpack.webp"}}" width="128" height="128" loading="lazy" alt=""><img class="i2" src="{{asset "memo.webp"}}" width="128" height="128" loading="lazy" alt=""><img class="i3" src="{{asset "open-book.webp"}}" width="128" height="128" loading="lazy" alt=""></section>
 {{if .ShowStockSlides}}<section class="slide s3"><div class="sx"><h2>{{.L.S3Title}}</h2><p>{{.L.S3Sub}}</p><a class="bbtn" href="{{.AllHref}}">{{.L.S3Btn}} →</a></div>
 <img class="i1" src="{{asset "notebook.webp"}}" width="128" height="128" loading="lazy" alt=""><img class="i2" src="{{asset "crayon.webp"}}" width="128" height="128" loading="lazy" alt=""><img class="i3" src="{{asset "scissors.webp"}}" width="128" height="128" loading="lazy" alt=""></section>{{end}}{{end}}
-</div>{{if gt .Slides 1}}
-<button class="pause" type="button" aria-pressed="false" aria-label="{{index .I18n "pause"}}" hidden><svg class="ip" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg><svg class="iy" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z"/></svg></button>{{end}}</div>
+</div></div>
 <nav class="tiles" aria-label="{{.L.NavCats}}">{{range .Tiles}}<a class="tile" href="{{.Href}}">{{if .Icon}}<img src="{{asset (print .Icon ".webp")}}" width="40" height="40" alt="">{{else}}{{template "grid"}}{{end}}<span>{{.Label}}</span></a>{{end}}</nav>
 {{if .Brands}}<div class="sec"><h2>{{.L.ShopByBrand}}</h2></div>
 <nav class="chips brands" aria-label="{{.L.ShopByBrand}}">{{range .Brands}}<a class="chip" href="{{.Href}}">{{.Label}}</a>{{end}}</nav>{{end}}

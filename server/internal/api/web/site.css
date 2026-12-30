@@ -43,7 +43,8 @@ main{display:block;padding:14px;min-width:0}
 .slide:only-child{flex-basis:100%}
 .slide:after{content:"";position:absolute;right:-30px;bottom:-60px;width:220px;height:120px;border-radius:50%;background:var(--gold);opacity:.35}
 /* a poster is always shown whole: a 2:1 box, image contained on white; built-in slides stretch to its height */
-.slide.poster{padding:0;min-height:0;aspect-ratio:2/1;background:#fff}.slide.poster:after{content:none}
+.slide.poster{align-self:flex-start;padding:0;min-height:0;aspect-ratio:2/1;background:#fff}
+.slide.poster:after{content:none}
 .slide.poster a{display:block;height:100%}
 .slide.poster img{position:static;display:block;width:100%;height:100%;object-fit:contain;filter:none}
 .slide.s2{background:linear-gradient(115deg,#fff 0%,#FFF6E4 45%,#FFE3AE 100%);border-color:#FFE3AE}
@@ -109,7 +110,7 @@ main{display:block;padding:14px;min-width:0}
 .im img{width:100%;height:100%;min-height:0;object-fit:contain}
 .im img:not(.ic),.th img:not(.ic){mix-blend-mode:multiply}
 .im .ic{width:69%;height:auto;opacity:.95}
-.th .ic{width:56%;height:auto;opacity:.95}
+.th .ic{height:auto;opacity:.95}
 .off{position:absolute;top:8px;left:8px;z-index:1;background:var(--coral-deep);color:#fff;font-size:11.5px;font-weight:800;padding:3px 7px;border-radius:12px 0 10px 0;white-space:nowrap}
 .n{font-weight:700;font-size:13px;line-height:1.3;margin:8px 4px 2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.6em;overflow-wrap:anywhere}
 .u{font-size:12px;color:var(--muted);margin:0 4px;min-height:14px;font-weight:600}
@@ -221,6 +222,12 @@ footer a{color:var(--blue);font-weight:700;padding:8px;margin:-4px 0}
 @media (max-width:899px){
  .sr input,.sort select,.fl input,.fl textarea{font-size:16px}
  .chips{-webkit-mask-image:linear-gradient(90deg,#000 90%,transparent);mask-image:linear-gradient(90deg,#000 90%,transparent)}
+}
+@media (max-width:599px){
+ /* the school-list slide after posters fits the 2:1 poster height */
+ .slide.poster~.slide{min-height:0;padding:12px 14px}
+ .slide.poster~.slide h2{font-size:17px}
+ .slide.poster~.slide p{margin:4px 0 8px}
 }
 @media (max-width:379px){
  .nm{font-size:16.5px}
