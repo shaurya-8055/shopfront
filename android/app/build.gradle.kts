@@ -28,8 +28,8 @@ android {
         applicationId = "com.shaurya.shopfront"
         minSdk = 29
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.1.3"
+        versionCode = 5
+        versionName = "0.1.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SERVER_URL", "\"${config("SERVER_URL", "https://poojabookdipo.armymedicinesupplier.in")}\"")
         buildConfigField("String", "WEB_CLIENT_ID", "\"${config("WEB_CLIENT_ID", "")}\"")
