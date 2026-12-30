@@ -312,4 +312,21 @@
     <string name="admin_poster_delete_desc">Delete %1$s</string>
     <string name="admin_poster_delete_q">Delete the poster %1$s?</string>
     <string name="admin_poster_delete">Delete</string>
+    <string name="admin_poster_add">Add poster</string>
+    <string name="admin_poster_new">New poster</string>
+    <string name="admin_poster_edit">Edit poster</string>
+    <string name="admin_poster_pick">Choose image from gallery</string>
+    <string name="admin_poster_change">Another image</string>
+    <string name="admin_poster_frame_desc">Poster preview, twice as wide as tall. Pinch to zoom and drag to move, or use the Fit whole image and Fill buttons.</string>
+    <string name="admin_poster_fit">Fit whole image</string>
+    <string name="admin_poster_fill">Fill</string>
+    <string name="admin_poster_hint">Wide posters (2:1, e.g. 1200 × 600) fit best</string>
+    <string name="admin_poster_title">Title (optional)</string>
+    <string name="admin_poster_title_count">%1$d / %2$d</string>
+    <string name="admin_poster_link">When tapped, opens</string>
+    <string name="admin_poster_link_category">Category</string>
+    <string name="admin_poster_link_product">Product</string>
+    <string name="admin_poster_search">Search products</string>
+    <string name="admin_poster_too_large">Image too large. Try another image.</string>
+    <string name="admin_poster_new_image_note">To use a different image, add a new poster.</string>
 </resources>

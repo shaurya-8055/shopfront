@@ -13,11 +13,11 @@ fun sampleSizeFor(width: Int, height: Int, maxEdge: Int): Int {
     return if (longest <= maxEdge) 1 else (longest + maxEdge - 1) / maxEdge
 }
 
-/** Decodes [uri] off the main thread, EXIF-rotated and downsampled to the pipeline's input size. Throws on failure. */
-suspend fun decodeGalleryImage(context: Context, uri: Uri): Bitmap = withContext(Dispatchers.IO) {
+/** Decodes [uri] off the main thread, EXIF-rotated and downsampled so the longer edge is at most [maxEdge]. Throws on failure. */
+suspend fun decodeGalleryImage(context: Context, uri: Uri, maxEdge: Int = PhotoPipeline.MAX_SIDE): Bitmap = withContext(Dispatchers.IO) {
     ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
         decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-        decoder.setTargetSampleSize(sampleSizeFor(info.size.width, info.size.height, PhotoPipeline.MAX_SIDE))
+        decoder.setTargetSampleSize(sampleSizeFor(info.size.width, info.size.height, maxEdge))
     }.let { b -> // HDR/10-bit sources decode as F16 or 1010102; the cut-out pipeline expects ARGB_8888 like camera shots
         if (b.config == Bitmap.Config.ARGB_8888) b else b.copy(Bitmap.Config.ARGB_8888, false).also { b.recycle() }
     }

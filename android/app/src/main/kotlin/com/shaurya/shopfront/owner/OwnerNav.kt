@@ -17,6 +17,8 @@ import com.shaurya.shopfront.owner.admin.BulkPriceScreen
 import com.shaurya.shopfront.owner.admin.BulkPriceViewModel
 import com.shaurya.shopfront.owner.admin.DevicesScreen
 import com.shaurya.shopfront.owner.admin.DevicesViewModel
+import com.shaurya.shopfront.owner.admin.PosterEditScreen
+import com.shaurya.shopfront.owner.admin.PosterEditViewModel
 import com.shaurya.shopfront.owner.admin.PostersScreen
 import com.shaurya.shopfront.owner.admin.PostersViewModel
 import com.shaurya.shopfront.owner.admin.StatsScreen
@@ -49,6 +51,7 @@ sealed class Route(val key: String) {
     data object AdminDevices : Route("admindevices")
     data object AdminStats : Route("adminstats")
     data object AdminPosters : Route("adminposters")
+    data class PosterEdit(val bannerId: String?) : Route("posteredit/${bannerId.orEmpty()}")
 
     companion object {
         fun parse(entry: String): Route {
@@ -64,6 +67,7 @@ sealed class Route(val key: String) {
                 "admindevices" -> AdminDevices
                 "adminstats" -> AdminStats
                 "adminposters" -> AdminPosters
+                "posteredit" -> PosterEdit(arg)
                 else -> Catalog
             }
         }
@@ -108,14 +112,16 @@ fun OwnerNav(
         is Route.PriceHistory -> PriceHistoryScreen(historyVm(), r.productId, onBack = ::pop)
         Route.Attention -> AttentionScreen(attentionVm, onBack = ::pop)
         // Admin screens: once credentials have loaded, a non-admin who lands here is sent back (the server also refuses them).
-        Route.Admin, Route.AdminBulk, Route.AdminUsers, Route.AdminDevices, Route.AdminStats, Route.AdminPosters -> if (!admin) {
+        Route.Admin, Route.AdminBulk, Route.AdminUsers, Route.AdminDevices, Route.AdminStats, Route.AdminPosters, is Route.PosterEdit -> if (!admin) {
             LaunchedEffect(top, credsLoaded) { if (credsLoaded) pop() }
         } else when (r) {
             Route.Admin -> AdminHome(::pop, { push(Route.AdminBulk) }, { push(Route.AdminUsers) }, { push(Route.AdminDevices) }, { push(Route.AdminStats) }, { push(Route.AdminPosters) })
             Route.AdminBulk -> BulkPriceScreen(hiltViewModel<BulkPriceViewModel>(key = top), ::pop)
             Route.AdminUsers -> UsersScreen(hiltViewModel<UsersViewModel>(key = top), ::pop)
             Route.AdminDevices -> DevicesScreen(hiltViewModel<DevicesViewModel>(key = top), ::pop)
-            Route.AdminPosters -> PostersScreen(hiltViewModel<PostersViewModel>(key = top), ::pop)
+            Route.AdminPosters -> PostersScreen(hiltViewModel<PostersViewModel>(key = top), ::pop, onAdd = { push(Route.PosterEdit(null)) }, onEdit = { push(Route.PosterEdit(it)) })
+            // After a save the list comes back on top and loads again, so it shows the change.
+            is Route.PosterEdit -> PosterEditScreen(hiltViewModel<PosterEditViewModel>(key = top), r.bannerId, onClose = ::pop)
             else -> StatsScreen(hiltViewModel<StatsViewModel>(key = top), ::pop)
         }
     }

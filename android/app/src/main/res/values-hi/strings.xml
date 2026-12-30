@@ -308,4 +308,21 @@
     <string name="admin_poster_delete_desc">%1$s हटाएँ</string>
     <string name="admin_poster_delete_q">पोस्टर %1$s हटाएँ?</string>
     <string name="admin_poster_delete">हटाएँ</string>
+    <string name="admin_poster_add">पोस्टर जोड़ें</string>
+    <string name="admin_poster_new">नया पोस्टर</string>
+    <string name="admin_poster_edit">पोस्टर बदलें</string>
+    <string name="admin_poster_pick">गैलरी से फ़ोटो चुनें</string>
+    <string name="admin_poster_change">दूसरी फ़ोटो</string>
+    <string name="admin_poster_frame_desc">पोस्टर की झलक, ऊँचाई से दुगुनी चौड़ी। ज़ूम के लिए दो उँगलियों से फैलाएँ, खिसकाने के लिए खींचें, या पूरी फ़ोटो दिखाएँ और भरें बटन इस्तेमाल करें।</string>
+    <string name="admin_poster_fit">पूरी फ़ोटो दिखाएँ</string>
+    <string name="admin_poster_fill">भरें</string>
+    <string name="admin_poster_hint">चौड़े पोस्टर (2:1, जैसे 1200 × 600) सबसे अच्छे लगते हैं</string>
+    <string name="admin_poster_title">शीर्षक (ज़रूरी नहीं)</string>
+    <string name="admin_poster_title_count">%1$d / %2$d</string>
+    <string name="admin_poster_link">छूने पर खुलेगा</string>
+    <string name="admin_poster_link_category">श्रेणी</string>
+    <string name="admin_poster_link_product">सामान</string>
+    <string name="admin_poster_search">सामान खोजें</string>
+    <string name="admin_poster_too_large">फ़ोटो बहुत बड़ी है। दूसरी फ़ोटो चुनें।</string>
+    <string name="admin_poster_new_image_note">दूसरी फ़ोटो लगानी हो तो नया पोस्टर जोड़ें।</string>
 </resources>

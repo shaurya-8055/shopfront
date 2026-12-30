@@ -1,5 +1,6 @@
 package com.shaurya.shopfront.owner.admin
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -118,7 +120,7 @@ class PostersViewModel @Inject constructor(private val api: Api) : ViewModel() {
 }
 
 @Composable
-fun PostersScreen(vm: PostersViewModel, onBack: () -> Unit) {
+fun PostersScreen(vm: PostersViewModel, onBack: () -> Unit, onAdd: () -> Unit, onEdit: (String) -> Unit) {
     LaunchedEffect(Unit) { vm.load() }
     var confirming by remember { mutableStateOf<BannerDto?>(null) }
     confirming?.let { b ->
@@ -131,13 +133,17 @@ fun PostersScreen(vm: PostersViewModel, onBack: () -> Unit) {
     }
     AdminScaffold(stringResource(R.string.admin_posters), onBack) {
         vm.error?.let { AdminErrorBox(it, vm::retry) }
+        Button(onClick = onAdd, enabled = !vm.busy, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Icon(Icons.Default.Add, null)
+            Text(stringResource(R.string.admin_poster_add), Modifier.padding(start = 8.dp))
+        }
         val list = vm.banners
         LazyColumn(Modifier.fillMaxSize()) {
             if (list.isNullOrEmpty() && vm.error == null) item {
                 EmptyOrLoading(loading = list == null, emptyText = stringResource(R.string.admin_poster_none))
             }
             itemsIndexed(list.orEmpty(), key = { _, b -> b.id }) { i, b ->
-                PosterRow(b, first = i == 0, last = i == list.orEmpty().lastIndex, vm, onDelete = { confirming = b })
+                PosterRow(b, first = i == 0, last = i == list.orEmpty().lastIndex, vm, onEdit = { onEdit(b.id) }, onDelete = { confirming = b })
                 HorizontalDivider()
             }
         }
@@ -149,10 +155,14 @@ fun PostersScreen(vm: PostersViewModel, onBack: () -> Unit) {
 private fun posterName(b: BannerDto) = b.title.ifBlank { stringResource(R.string.admin_poster_no_title) }
 
 @Composable
-private fun PosterRow(b: BannerDto, first: Boolean, last: Boolean, vm: PostersViewModel, onDelete: () -> Unit) {
+private fun PosterRow(b: BannerDto, first: Boolean, last: Boolean, vm: PostersViewModel, onEdit: () -> Unit, onDelete: () -> Unit) {
     val name = posterName(b)
     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Tapping the picture or title opens the poster to change its title, link or on/off.
+        Row(
+            Modifier.fillMaxWidth().clickable(enabled = !vm.busy, onClickLabel = stringResource(R.string.admin_poster_edit), onClick = onEdit),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
             AsyncImage(photoModel(LocalContext.current, b.sha), contentDescription = null, Modifier.width(128.dp).aspectRatio(2f).clip(RoundedCornerShape(8.dp)))
             Column(Modifier.weight(1f)) {
                 Text(name)
