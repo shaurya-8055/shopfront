@@ -24,7 +24,7 @@ object WebpEncoder {
         }
     }
 
-    private fun encode(bmp: Bitmap, quality: Int): ByteArray {
+    fun encode(bmp: Bitmap, quality: Int): ByteArray {
         val fmt = if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY
         else @Suppress("DEPRECATION") Bitmap.CompressFormat.WEBP
         return ByteArrayOutputStream().also { bmp.compress(fmt, quality, it) }.toByteArray()

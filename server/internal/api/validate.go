@@ -76,6 +76,10 @@ func storeErr(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusConflict, "already_undone", "This bulk change was already undone.", nil)
 	case errors.Is(err, store.ErrUndoExpired):
 		writeError(w, http.StatusConflict, "undo_expired", "Bulk changes can only be undone within 24 hours.", nil)
+	case errors.Is(err, store.ErrBadLink):
+		invalid(w, "link_id", "That category or product no longer exists.")
+	case errors.Is(err, store.ErrTooManyBanners):
+		writeError(w, http.StatusConflict, "too_many_banners", "At most 10 posters can be on at once. Turn one off first.", nil)
 	default:
 		internalError(w, err)
 	}

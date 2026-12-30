@@ -299,4 +299,37 @@
     <string name="scan_no_camera">Camera is off. Ask at the counter / काउंटर पर पूछें</string>
     <string name="shop_name" translatable="false">Pooja Book Dipo</string>
     <string name="shop_tagline">Stationery · Books · Office · Gifts</string>
+    <string name="admin_posters">Posters</string>
+    <string name="admin_err_link_gone">That category or product no longer exists.</string>
+    <string name="admin_err_check_form">Please check the form.</string>
+    <string name="admin_poster_image">Poster image</string>
+    <string name="admin_err_too_many_banners">At most 10 posters can be on at once. Turn one off first.</string>
+    <string name="admin_poster_none">No posters yet.</string>
+    <string name="admin_poster_no_title">(no title)</string>
+    <string name="admin_poster_opens">Opens: %1$s</string>
+    <string name="admin_poster_no_link">No link</string>
+    <string name="admin_poster_link_removed">Link removed</string>
+    <string name="admin_poster_show">Show on website</string>
+    <string name="admin_poster_up">Move %1$s up</string>
+    <string name="admin_poster_down">Move %1$s down</string>
+    <string name="admin_poster_delete_desc">Delete %1$s</string>
+    <string name="admin_poster_delete_q">Delete the poster %1$s?</string>
+    <string name="admin_poster_delete">Delete</string>
+    <string name="admin_poster_add">Add poster</string>
+    <string name="admin_poster_new">New poster</string>
+    <string name="admin_poster_edit">Edit poster</string>
+    <string name="admin_poster_pick">Choose image from gallery</string>
+    <string name="admin_poster_change">Another image</string>
+    <string name="admin_poster_frame_desc">Poster preview, twice as wide as tall. Pinch to zoom and drag to move, or use the Fit whole image and Fill buttons.</string>
+    <string name="admin_poster_fit">Fit whole image</string>
+    <string name="admin_poster_fill">Fill</string>
+    <string name="admin_poster_hint">Wide posters (2:1, e.g. 1200 × 600) fit best</string>
+    <string name="admin_poster_title">Title (optional)</string>
+    <string name="admin_poster_title_count">%1$d / %2$d</string>
+    <string name="admin_poster_link">When tapped, opens</string>
+    <string name="admin_poster_link_category">Category</string>
+    <string name="admin_poster_link_product">Product</string>
+    <string name="admin_poster_search">Search products</string>
+    <string name="admin_poster_too_large">Image too large. Try another image.</string>
+    <string name="admin_poster_new_image_note">To use a different image, add a new poster.</string>
 </resources>

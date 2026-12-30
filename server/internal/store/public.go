@@ -13,6 +13,8 @@ type PublicQuery struct {
 	Page       int    // 1-based; values < 1 are treated as 1
 	Filter     string // "" | "offer" | "u10" | "10to50" | "o50"; anything else = none
 	Sort       string // "" | "price_asc" | "price_desc"; anything else = default
+	ProductID  string // "" = no filter; set = only that visible product
+	NoProducts bool   // categories and counts only: Products, Matching and HasMore stay empty
 }
 
 type PublicCategory struct {
@@ -85,6 +87,52 @@ func (s *Store) PublicFeatured(ctx context.Context, limit int) ([]PublicProduct,
 	return s.publicProducts(ctx, `p.deleted = 0 AND p.is_hidden = 0 AND p.is_featured = 1`, publicDefaultOrder, []any{limit, 0})
 }
 
+// PublicShelves returns up to perCat visible products per visible category, by category ID, each in default order.
+func (s *Store) PublicShelves(ctx context.Context, perCat int) (map[string][]PublicProduct, error) {
+	all, err := s.publicProducts(ctx, `p.id IN (SELECT id FROM (SELECT p.id,
+		ROW_NUMBER() OVER (PARTITION BY p.category_id ORDER BY `+publicDefaultOrder+`) AS n
+		FROM products p JOIN categories c ON c.id = p.category_id AND c.deleted = 0 AND c.is_hidden = 0
+		WHERE p.deleted = 0 AND p.is_hidden = 0) WHERE n <= ?)`, publicDefaultOrder, []any{perCat, -1, 0})
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]PublicProduct{}
+	for _, p := range all {
+		out[p.CategoryID] = append(out[p.CategoryID], p)
+	}
+	return out, nil
+}
+
+// PublicBrandCounts counts visible products whose name, Hindi name or search words contain each brand, case-insensitively.
+func (s *Store) PublicBrandCounts(ctx context.Context, brands []string) (map[string]int, error) {
+	out := map[string]int{}
+	if len(brands) == 0 {
+		return out, nil
+	}
+	var args []any
+	for _, b := range brands {
+		args = append(args, b, "%"+likeEscaper.Replace(strings.ToLower(b))+"%")
+	}
+	rows, err := s.db.QueryContext(ctx, `WITH b(name, pat) AS (VALUES `+strings.TrimSuffix(strings.Repeat("(?, ?),", len(brands)), ",")+`)
+		SELECT b.name, count(*) FROM b JOIN products p ON lower(p.name_en) LIKE b.pat ESCAPE '\'
+			OR lower(coalesce(p.name_hi,'')) LIKE b.pat ESCAPE '\' OR lower(coalesce(p.search_aliases,'')) LIKE b.pat ESCAPE '\'
+		JOIN categories c ON c.id = p.category_id AND c.deleted = 0 AND c.is_hidden = 0
+		WHERE p.deleted = 0 AND p.is_hidden = 0 GROUP BY b.name`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var name string
+		var n int
+		if err := rows.Scan(&name, &n); err != nil {
+			return nil, err
+		}
+		out[name] = n
+	}
+	return out, rows.Err()
+}
+
 var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
 // PublicCatalog reads the visible catalogue for the public page. It selects only public columns.
@@ -136,11 +184,18 @@ func (s *Store) PublicCatalog(ctx context.Context, q PublicQuery) (PublicPage, e
 	for i := range pg.Categories {
 		pg.Categories[i].Count = counts[pg.Categories[i].ID]
 	}
+	if q.NoProducts {
+		return pg, nil
+	}
 
 	where, args := `p.deleted = 0 AND p.is_hidden = 0`, []any{}
 	if q.CategoryID != "" {
 		where += ` AND p.category_id = ?`
 		args = append(args, q.CategoryID)
+	}
+	if q.ProductID != "" {
+		where += ` AND p.id = ?`
+		args = append(args, q.ProductID)
 	}
 	words := strings.Fields(q.Search)
 	if len(words) > 8 { // SQLite caps bound variables; 8 words is plenty

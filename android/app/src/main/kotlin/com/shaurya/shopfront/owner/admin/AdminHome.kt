@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -54,13 +55,14 @@ class AdminGateViewModel @Inject constructor(creds: CredentialStore) : ViewModel
 fun isAdmin(c: com.shaurya.shopfront.data.Creds?) = c?.me?.role == "ADMIN"
 
 @Composable
-fun AdminHome(onBack: () -> Unit, onBulk: () -> Unit, onUsers: () -> Unit, onDevices: () -> Unit, onStats: () -> Unit) {
+fun AdminHome(onBack: () -> Unit, onBulk: () -> Unit, onUsers: () -> Unit, onDevices: () -> Unit, onStats: () -> Unit, onPosters: () -> Unit) {
     AdminScaffold(stringResource(R.string.admin_title), onBack) {
         val tiles = listOf(
             Triple(R.string.admin_bulk, Icons.Default.Edit, onBulk),
             Triple(R.string.admin_users, Icons.Default.Person, onUsers),
             Triple(R.string.admin_devices, Icons.Default.Phone, onDevices),
             Triple(R.string.admin_stats, Icons.Default.Info, onStats),
+            Triple(R.string.admin_posters, Icons.Default.Star, onPosters),
         )
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             tiles.chunked(2).forEach { pair ->

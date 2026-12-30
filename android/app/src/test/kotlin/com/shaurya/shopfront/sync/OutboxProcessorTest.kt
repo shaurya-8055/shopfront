@@ -83,6 +83,10 @@ private open class FakeApi(val respond: (Sent) -> Response<*>) : Api {
     override suspend fun taps(key: String, body: TapsBody) = error("unused")
     override suspend fun topProducts(days: Int) = error("unused")
     override suspend fun appLatest() = error("unused")
+    override suspend fun banners() = error("unused")
+    override suspend fun createBanner(key: String, body: com.shaurya.shopfront.data.net.CreateBannerBody) = error("unused")
+    override suspend fun patchBanner(id: String, key: String, body: JsonObject) = error("unused")
+    override suspend fun deleteBanner(id: String, key: String) = error("unused")
 }
 
 class OutboxProcessorTest {

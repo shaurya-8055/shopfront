@@ -67,3 +67,6 @@ export function orderText(cart, { shop, lang, mode, address, name }) {
 export const waHref = (number, text) => "https://wa.me/" + number + "?text=" + encodeURIComponent(text);
 
 export const pushOrder = (orders, order) => [order, ...orders].slice(0, MAX_ORDERS);
+
+// auto-advance and a pause button only with several slides and motion allowed
+export const carouselNeedsControls = (n, reduced) => n > 1 && !reduced;

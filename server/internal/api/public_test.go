@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"html"
 	"io"
 	"net/http"
@@ -122,8 +123,8 @@ func TestPublic_HomeSections(t *testing.T) {
 	pubProduct(t, st, c1.ID, "Pen", nil)
 	pubProduct(t, st, c2.ID, "Mug", nil)
 	_, _, body := pubGet(t, srv, "/")
-	if !strings.Contains(body, `class="slides"`) || strings.Count(body, `class="slide"`) != 3 {
-		t.Fatalf("slides: %d", strings.Count(body, `class="slide"`))
+	if !strings.Contains(body, `class="slides"`) || strings.Count(body, `class="slide s`) != 3 {
+		t.Fatalf("slides: %d", strings.Count(body, `class="slide s`))
 	}
 	if n := strings.Count(body, `class="tile"`); n != 4 { // All + 2 visible + Offers
 		t.Fatalf("tiles = %d", n)
@@ -133,8 +134,8 @@ func TestPublic_HomeSections(t *testing.T) {
 	}
 	pubProduct(t, st, c1.ID, "Star pen", func(p *store.Product) { p.IsFeatured = true })
 	_, _, body = pubGet(t, srv, "/")
-	if !strings.Contains(body, "Trending this week") || !strings.Contains(body, `class="strip"`) {
-		t.Fatal("Trending or strip missing on Home")
+	if !strings.Contains(body, "Trending this week") || strings.Contains(body, `class="strip"`) {
+		t.Fatal("Home needs Trending and no school-list strip (the carousel has it)")
 	}
 	_, _, body = pubGet(t, srv, "/?c="+c1.ID)
 	for _, bad := range []string{`class="slides"`, `class="strip"`, "Trending this week", `class="tile"`} {
@@ -216,7 +217,7 @@ func TestPublic_NoWhatsAppHidesOrdering(t *testing.T) {
 	c := pubCategory(t, st, "C", "TILES", false)
 	pubProduct(t, st, c.ID, "Pen", nil)
 	_, _, body := pubGet(t, srv, "/")
-	if !strings.Contains(body, `data-wa=""`) || strings.Count(body, `class="slide"`) != 1 {
+	if !strings.Contains(body, `data-wa=""`) || strings.Count(body, `class="slide s`) != 1 {
 		t.Fatal("data-wa or slides")
 	}
 	for _, bad := range []string{"cartslot", `class="ask"`, "wa.me", `class="strip"`, `href="#orders"`} {
@@ -303,6 +304,7 @@ func TestCategoryIcon(t *testing.T) {
 		"Pens and Pencils": "pencil", "Notebooks and Registers": "notebook", "Books": "books",
 		"Office and School Supplies": "paperclip", "Gifts": "gift", "Art & Craft": "palette",
 		"Chart Paper": "memo", "Open shelf": "memo",
+		"Bottles & Flasks": "cup-straw", "Lunch Boxes": "bento", "Sippers": "cup-straw", "Tiffin": "bento",
 	} {
 		if got := categoryIcon(in); got != want {
 			t.Errorf("categoryIcon(%q) = %q, want %q", in, got, want)
@@ -317,12 +319,22 @@ func TestProductIcon(t *testing.T) {
 		"Spiral Notebook A5": "notepad", "Long Register 200 Pages": "notebook", "Drawing Book A4": "books",
 		"A4 Paper Sheet": "page", "Chart Paper": "page", "Stapler Pins No 10": "paperclip",
 		"Faber-Castell Eraser": "cat", "Cello Tape 1 inch": "cat",
+		"Milton Steel Lunch Box": "bento", "Milton Thermosteel Flask": "cup-straw", "Pratap Water Bottle": "cup-straw",
+		"Gift Box Set": "gift", "Kids Sipper": "cup-straw",
 	} {
 		if got := productIcon(in, "cat"); got != want {
 			t.Errorf("productIcon(%q) = %q, want %q", in, got, want)
 		}
 	}
 	for _, ic := range productIconRules { // every icon a rule names must be a shipped asset
+		if _, ok := assets[ic.icon+".webp"]; !ok {
+			t.Errorf("no asset %s.webp", ic.icon)
+		}
+	}
+}
+
+func TestCategoryIconAssets(t *testing.T) {
+	for _, ic := range iconRules {
 		if _, ok := assets[ic.icon+".webp"]; !ok {
 			t.Errorf("no asset %s.webp", ic.icon)
 		}
@@ -466,12 +478,15 @@ func TestPublic_PriceDisplay(t *testing.T) {
 
 func TestPublic_RateLimitSeparate(t *testing.T) {
 	srv, _ := newPublicServer(t, nil)
-	var last int
-	for i := 0; i < 31; i++ {
-		last, _, _ = pubGet(t, srv, "/")
+	// The bucket refills 2 a second while pages render, so which request first gets 429 depends on speed.
+	ok, code := 0, 0
+	for i := 0; i < 60 && code != 429; i++ {
+		if code, _, _ = pubGet(t, srv, "/"); code == 200 {
+			ok++
+		}
 	}
-	if last != 429 {
-		t.Fatalf("31st = %d", last)
+	if code != 429 || ok < 30 {
+		t.Fatalf("last = %d after %d successes, want 429 after at least 30", code, ok)
 	}
 	resp, err := http.Post(srv+"/api/v1/auth/google", "application/json", strings.NewReader(`{"id_token":"x"}`))
 	if err != nil {
@@ -581,4 +596,238 @@ func TestPublic_Preview(t *testing.T) {
 	h := New(Deps{Store: st, Verifier: &fakeVerifier{}, Now: time.Now, Config: cfg})
 	t.Logf("serving http://%s", addr)
 	t.Fatal(http.ListenAndServe(addr, h))
+}
+
+func TestPublic_HomeShelves(t *testing.T) {
+	srv, st := newPublicServer(t, nil)
+	c1 := pubCategory(t, st, "Pens", "TILES", false)
+	c2 := pubCategory(t, st, "Office", "PRICE_LIST", false)
+	pubCategory(t, st, "Empty", "TILES", false)
+	for i := range 10 {
+		pubProduct(t, st, c1.ID, fmt.Sprintf("Pen %02d", i), nil)
+	}
+	pubProduct(t, st, c2.ID, "Stapler", func(p *store.Product) { p.IsFeatured = true })
+	_, _, body := pubGet(t, srv, "/")
+	for _, c := range []store.Category{c1, c2} {
+		if !strings.Contains(body, `<a href="/?c=`+c.ID+`">See all →</a>`) {
+			t.Errorf("no See all for %s", c.NameEN)
+		}
+	}
+	if strings.Contains(body, "<h2>Empty") || strings.Contains(body, `id="all"`) || strings.Contains(body, "All products") {
+		t.Error("home must have shelves only: no empty shelf, no all-products grid")
+	}
+	if !strings.Contains(body, "Pen 07") || strings.Contains(body, "Pen 08") {
+		t.Error("a shelf shows the first 8 products")
+	}
+	if !strings.Contains(body, "Trending this week") || !strings.Contains(body, "<small>10 items</small>") {
+		t.Error("Trending or shelf count missing")
+	}
+	if strings.Contains(body, `class="row"`) {
+		t.Error("shelves are always cards")
+	}
+}
+
+func TestPublic_BrandChips(t *testing.T) {
+	srv, st := newPublicServer(t, nil)
+	c := pubCategory(t, st, "Bottles", "TILES", false)
+	pubProduct(t, st, c.ID, "Milton Thermosteel Flask", nil)
+	_, _, body := pubGet(t, srv, "/")
+	if !strings.Contains(body, "Shop by brand") || !strings.Contains(body, `href="/?q=Milton"`) || strings.Contains(body, "Pratap") {
+		t.Fatal("brand chips: Milton only")
+	}
+	if _, _, body = pubGet(t, srv, "/?c="+c.ID); strings.Contains(body, "Shop by brand") {
+		t.Fatal("brands are on home only")
+	}
+}
+
+func TestPublic_AllView(t *testing.T) {
+	srv, st := newPublicServer(t, waCfg)
+	c := pubCategory(t, st, "C", "TILES", false)
+	for i := range store.PublicPageSize + 1 {
+		pubProduct(t, st, c.ID, fmt.Sprintf("Item %03d", i), func(p *store.Product) { p.IsFeatured = i == 0 })
+	}
+	_, _, home := pubGet(t, srv, "/")
+	_, _, body := pubGet(t, srv, "/?all=1")
+	for _, page := range []string{home, body} {
+		if strings.Contains(page, "#all") {
+			t.Error("a #all link is left")
+		}
+	}
+	if !strings.Contains(home, `href="/?all=1"`) {
+		t.Error("home has no link to the All view")
+	}
+	if !strings.Contains(body, "<h1>All products</h1>") || !strings.Contains(body, "Item 059") || strings.Contains(body, `class="slides"`) {
+		t.Fatal("all view must be the full grid")
+	}
+	if !strings.Contains(body, `rel="canonical" href="https://shop.example.com/?all=1"`) || strings.Contains(body, "noindex") {
+		t.Fatal("clean all view: canonical /?all=1")
+	}
+	if !strings.Contains(body, `<a class="more" href="/?all=1&amp;page=2">`) || !strings.Contains(body, `href="/?all=1&amp;f=offer"`) ||
+		!strings.Contains(body, `<input type="hidden" name="all" value="1">`) {
+		t.Fatal("more link, chips and sort must keep all=1")
+	}
+	_, _, body = pubGet(t, srv, "/?all=1&page=2")
+	if !strings.Contains(body, "Item 060") || !strings.Contains(body, "noindex") || strings.Contains(body, `rel="canonical"`) {
+		t.Fatal("page 2")
+	}
+	if !strings.Contains(body, `href="/?all=1&amp;f=offer"`) || !strings.Contains(body, `href="/?all=1"`) {
+		t.Fatal("page 2 chips must keep all=1")
+	}
+	_, _, body = pubGet(t, srv, "/?f=offer")
+	if !strings.Contains(body, `href="/?all=1"`) || strings.Contains(body, `class="slides"`) {
+		t.Fatal("the All chip of a filtered view goes to the All view, not home")
+	}
+}
+
+func TestPublic_ProductView(t *testing.T) {
+	srv, st := newPublicServer(t, nil)
+	c := pubCategory(t, st, "Bottles", "PRICE_LIST", false)
+	other := pubCategory(t, st, "Pens", "TILES", false)
+	p := pubProduct(t, st, c.ID, "Milton Flask", nil)
+	pubProduct(t, st, c.ID, "Pratap Bottle", nil)
+	pubProduct(t, st, other.ID, "Gel Pen", nil)
+	h := pubProduct(t, st, c.ID, "Hidden Jar", func(p *store.Product) { p.IsHidden = true })
+	code, _, body := pubGet(t, srv, "/?p="+p.ID)
+	if code != 200 || !strings.Contains(body, "<h1>Milton Flask</h1>") || !strings.Contains(body, `rel="canonical" href="https://shop.example.com/?p=`+p.ID+`"`) {
+		t.Fatalf("product view %d", code)
+	}
+	if strings.Count(body, `data-id="`+p.ID+`"`) != 1 || strings.Contains(body, `class="row"`) || !strings.Contains(body, `class="card"`) {
+		t.Fatal("the product shows once, as a card")
+	}
+	if !strings.Contains(body, "More in Bottles") || !strings.Contains(body, "Pratap Bottle") || strings.Contains(body, "Gel Pen") {
+		t.Fatal("More in shelf")
+	}
+	if strings.Contains(body, "noindex") || strings.Contains(body, `class="chips"`) {
+		t.Fatal("product view: indexable, no filter chips")
+	}
+	for _, id := range []string{h.ID, "junk"} {
+		code, _, body = pubGet(t, srv, "/?p="+id)
+		if code != 200 || !strings.Contains(body, "noindex") || strings.Contains(body, "Hidden Jar") || !strings.Contains(body, ">See all<") ||
+			strings.Contains(body, `rel="canonical"`) {
+			t.Errorf("%s: want 200 empty state, noindex, See all", id)
+		}
+	}
+}
+
+func pubBanner(t *testing.T, st *store.Store, sha, title, kind string, id *string) {
+	t.Helper()
+	if _, err := st.CreateBanner(t.Context(), pubActor(t, st), sha, title, kind, id); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPublic_Posters(t *testing.T) {
+	srv, st := newPublicServer(t, waCfg)
+	c := pubCategory(t, st, "Bottles", "TILES", false)
+	p := pubProduct(t, st, c.ID, "Flask", nil)
+	_, _, body := pubGet(t, srv, "/")
+	if strings.Count(body, `class="slide s`) != 3 || strings.Contains(body, `class="slide poster"`) {
+		t.Fatal("no posters: the three built-in slides")
+	}
+	h := pubProduct(t, st, c.ID, "Jar", nil)
+	pubBanner(t, st, "s1", "Diwali offer", "CATEGORY", &c.ID)
+	pubBanner(t, st, "s2", "", "PRODUCT", &p.ID)
+	pubBanner(t, st, "s3", "Gone", "PRODUCT", &h.ID)
+	pubBanner(t, st, "s4", "", "NONE", nil)
+	if err := st.DeleteProduct(t.Context(), pubActor(t, st), h.ID); err != nil {
+		t.Fatal(err)
+	}
+	_, _, body = pubGet(t, srv, "/")
+	for _, w := range []string{
+		`<section class="slide poster"><a href="/?c=` + c.ID + `"><img src="/media/s1.webp" width="1200" height="600" alt="Diwali offer"></a></section>`,
+		`<section class="slide poster"><a href="/?p=` + p.ID + `"><img src="/media/s2.webp" width="1200" height="600" loading="lazy" alt="Flask"></a></section>`,
+		`<section class="slide poster"><img src="/media/s3.webp" width="1200" height="600" loading="lazy" alt="Gone"></section>`,
+		`<section class="slide poster"><img src="/media/s4.webp" width="1200" height="600" loading="lazy" alt=""></section>`,
+	} {
+		if !strings.Contains(body, w) {
+			t.Errorf("missing %s", w)
+		}
+	}
+	if a, b := strings.Index(body, "s1.webp"), strings.Index(body, "s4.webp"); a < 0 || a > b {
+		t.Error("posters out of order")
+	}
+	if strings.Count(body, `class="slide s`) != 1 || strings.Contains(body, "Stationery, Books &amp; Gifts") || !strings.Contains(body, "Got a school book list?") {
+		t.Fatal("with posters only the school-list slide stays")
+	}
+	if i, j := strings.Index(body, "s4.webp"), strings.Index(body, "Got a school book list?"); i > j {
+		t.Error("school-list slide comes after the posters")
+	}
+}
+
+func TestPublic_HindiLinks(t *testing.T) {
+	srv, st := newPublicServer(t, nil)
+	c := pubCategory(t, st, "Bottles", "TILES", false)
+	pubProduct(t, st, c.ID, "Milton Flask", nil)
+	pubBanner(t, st, "s1", "", "CATEGORY", &c.ID)
+	_, _, body := pubGet(t, srv, "/?lang=hi")
+	for _, w := range []string{
+		`<a href="/?c=` + c.ID + `&amp;lang=hi">सभी देखें →</a>`, `href="/?lang=hi&amp;q=Milton"`,
+		`<a href="/?c=` + c.ID + `&amp;lang=hi"><img src="/media/s1.webp"`, `href="/?all=1&amp;lang=hi"`,
+		"ब्रांड से खरीदें", "पेन, बोतल, गिफ्ट खोजें…",
+	} {
+		if !strings.Contains(body, w) {
+			t.Errorf("missing %s", w)
+		}
+	}
+	m := i18nOf(t, body)
+	if m["pause"] != "बैनर रोकें" {
+		t.Error("pause label")
+	}
+	_, _, body = pubGet(t, srv, "/?all=1&lang=hi&page=1")
+	if !strings.Contains(body, `href="/?all=1&amp;f=offer&amp;lang=hi"`) {
+		t.Error("all view chips keep lang=hi")
+	}
+}
+
+func TestPublic_PauseButtonMarkup(t *testing.T) {
+	srv, _ := newPublicServer(t, waCfg)
+	pause := regexp.MustCompile(`<button class="pause" type="button" aria-pressed="false" aria-label="([^"]+)" hidden>`)
+	_, _, body := pubGet(t, srv, "/")
+	if m := pause.FindStringSubmatch(body); m == nil || m[1] != "Pause banners" {
+		t.Fatal("three slides: a hidden pause button labelled Pause banners")
+	}
+	if _, _, body = pubGet(t, srv, "/?lang=hi"); pause.FindStringSubmatch(body) == nil || pause.FindStringSubmatch(body)[1] != "बैनर रोकें" {
+		t.Fatal("hindi pause label")
+	}
+	if _, _, body = pubGet(t, srv, "/?all=1"); strings.Contains(body, `class="pause"`) {
+		t.Fatal("no carousel, no pause button")
+	}
+	// one poster and no WhatsApp number: a single slide, so no button
+	one, st1 := newPublicServer(t, nil)
+	pubBanner(t, st1, "s1", "", "NONE", nil)
+	if _, _, body = pubGet(t, one, "/"); strings.Count(body, `<section class="slide`) != 1 || strings.Contains(body, `class="pause"`) {
+		t.Fatal("single slide must have no pause button")
+	}
+}
+
+// A linked poster without a title is named after its target, so the link is not unnamed.
+func TestPublic_UntitledPosterAlt(t *testing.T) {
+	srv, st := newPublicServer(t, nil)
+	c := pubCategory(t, st, "Bottles", "TILES", false)
+	hi := "बोतलें"
+	if _, err := st.PatchCategory(t.Context(), pubActor(t, st), c.ID, store.CategoryPatch{NameHI: &hi, Set: map[string]bool{"name_hi": true}}); err != nil {
+		t.Fatal(err)
+	}
+	p := pubProduct(t, st, c.ID, "Flask", nil)
+	pubBanner(t, st, "s1", "", "CATEGORY", &c.ID)
+	pubBanner(t, st, "s2", "", "PRODUCT", &p.ID)
+	pubBanner(t, st, "s3", "", "NONE", nil)
+	for url, alts := range map[string][]string{"/": {"Bottles", "Flask", ""}, "/?lang=hi": {"बोतलें", "Flask", ""}} {
+		_, _, body := pubGet(t, srv, url)
+		for i, alt := range alts {
+			m := regexp.MustCompile(fmt.Sprintf(`src="/media/s%d\.webp"[^>]* alt="([^"]*)"`, i+1)).FindStringSubmatch(body)
+			if m == nil || m[1] != alt {
+				t.Errorf("%s s%d: alt = %v, want %q", url, i+1, m, alt)
+			}
+		}
+	}
+}
+
+func TestPublic_MissingProductHeading(t *testing.T) {
+	srv, _ := newPublicServer(t, nil)
+	for url, want := range map[string]string{"/?p=junk": "<h1>Not found</h1>", "/?p=junk&lang=hi": "<h1>नहीं मिला</h1>"} {
+		if _, _, body := pubGet(t, srv, url); !strings.Contains(body, want) || strings.Contains(body, "<h1>All products") {
+			t.Errorf("%s: want %s", url, want)
+		}
+	}
 }

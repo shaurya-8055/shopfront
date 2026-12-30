@@ -17,11 +17,11 @@ func userVersion(t *testing.T, s *Store) int {
 
 func TestOpen_AppliesMigrations(t *testing.T) {
 	s := OpenTest(t)
-	if v := userVersion(t, s); v != 1 {
-		t.Fatalf("user_version = %d, want 1", v)
+	if v := userVersion(t, s); v != 2 {
+		t.Fatalf("user_version = %d, want 2", v)
 	}
 	for _, tbl := range []string{"counters", "users", "sessions", "devices", "pairing_codes", "categories",
-		"products", "photos", "price_changes", "bulks", "idempotency", "tap_counts", "releases"} {
+		"products", "photos", "price_changes", "bulks", "idempotency", "tap_counts", "releases", "banners"} {
 		var n int
 		if err := s.db.QueryRow("SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?", tbl).Scan(&n); err != nil || n != 1 {
 			t.Errorf("table %s missing (n=%d err=%v)", tbl, n, err)
@@ -44,8 +44,8 @@ func TestOpen_Idempotent(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if v := userVersion(t, s); v != 1 {
-		t.Fatalf("user_version = %d, want 1", v)
+	if v := userVersion(t, s); v != 2 {
+		t.Fatalf("user_version = %d, want 2", v)
 	}
 }
 

@@ -20,19 +20,6 @@ const swap = (box, ...kids) => {
   if (k) ($(`[data-k="${CSS.escape(k)}"]`, box) || $("button", box) || box).focus();
 };
 
-// carousel: next slide every 5 s; 10 s pause after the user touches or scrolls it
-const S = $(".slides"), slides = S ? $$(".slide", S) : [];
-if (slides.length > 1 && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-  let hold = 0;
-  for (const ev of ["touchstart", "pointerdown", "wheel", "keydown", "focusin"])
-    S.addEventListener(ev, () => (hold = Date.now() + 10000), { passive: true });
-  setInterval(() => {
-    if (Date.now() < hold || document.hidden) return;
-    const step = slides[1].offsetLeft - slides[0].offsetLeft, end = S.scrollWidth - S.clientWidth - 5;
-    S.scrollTo({ left: S.scrollLeft >= end ? 0 : S.scrollLeft + step, behavior: "smooth" });
-  }, 5000);
-}
-
 // sort: submit on change
 const so = $(".sort");
 if (so) {
@@ -44,6 +31,27 @@ const C = await import("./cart.mjs?v=" + new URL(import.meta.url).searchParams.g
 const { rupees, qtyOf, setQty, totals, canSend, orderText, waHref } = C;
 const B = document.body, wa = B.dataset.wa, shop = B.dataset.shop, lang = B.dataset.lang;
 const L = JSON.parse($("#i18n").textContent);
+
+// carousel: next slide every 5 s, held 10 s after a touch or scroll; the pause button stops it
+const S = $(".slides"), slides = S ? $$(".slide", S) : [], pb = $(".pause");
+if (C.carouselNeedsControls(slides.length, matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+  let hold = 0, paused = false;
+  for (const ev of ["touchstart", "pointerdown", "wheel", "keydown", "focusin"])
+    S.addEventListener(ev, () => (hold = Date.now() + 10000), { passive: true });
+  // wide screens can fit every slide: then there is nothing to advance or pause
+  const over = () => S.scrollWidth > S.clientWidth + 5;
+  if (pb) {
+    pb.onclick = () => pb.setAttribute("aria-pressed", paused = !paused); // fixed label, state in aria-pressed
+    const show = () => (pb.hidden = !over());
+    show();
+    addEventListener("resize", show);
+  }
+  setInterval(() => {
+    if (paused || Date.now() < hold || document.hidden || !over()) return;
+    const step = slides[1].offsetLeft - slides[0].offsetLeft, end = S.scrollWidth - S.clientWidth - 5;
+    S.scrollTo({ left: S.scrollLeft >= end ? 0 : S.scrollLeft + step, behavior: "smooth" });
+  }, 5000);
+}
 const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const put = (k, v) => { try { localStorage.setItem(k, typeof v == "string" ? v : JSON.stringify(v)); } catch {} };
 const KC = "pbd.cart.v1", KO = "pbd.orders.v1", KP = "pbd.profile.v1", KM = "pbd.mode.v1";
@@ -57,13 +65,13 @@ $$(".js-only").forEach((e) => (e.hidden = false));
 
 const thumb = (t) => /^[0-9a-f]{64}$/.test(t)
   ? h("img", { src: `/media/${t}.webp`, width: 44, height: 44, alt: "", loading: "lazy" }) : h("span", { class: "ph" });
-const cartIcon = $('.hd a[href="#cart"] svg'), waIcon = $("svg.wa");
+const waIcon = $("svg.wa");
 const icon = (s, n) => { const c = s?.cloneNode(true); c?.setAttribute("width", n); c?.setAttribute("height", n); return c; };
 const count = (n) => (n == 1 ? L.item : L.itemsN).replace("%d", n);
 
 const set = (it, q) => { cart = setQty(cart, it, q); put(KC, cart); paint(); };
 
-// the cart button, or the − qty + stepper once the item is in the cart
+// the "+ Add" pill, or the − qty + stepper once the item is in the cart
 const ctl = (it) => {
   const q = qtyOf(cart, it.id);
   return q
@@ -71,7 +79,7 @@ const ctl = (it) => {
       h("button", { type: "button", "aria-label": `${L.less}: ${it.name}`, "data-k": "-" + it.id, onclick: () => set(it, q - 1) }, "−"),
       h("span", {}, q),
       h("button", { type: "button", "aria-label": `${L.more}: ${it.name}`, "data-k": "+" + it.id, disabled: q >= C.MAX_QTY, onclick: () => set(it, q + 1) }, "+"))
-    : h("button", { type: "button", class: "cb", "aria-label": `${L.add}: ${it.name}`, "data-k": "+" + it.id, onclick: () => set(it, 1) }, icon(cartIcon, 20));
+    : h("button", { type: "button", class: "cb", "aria-label": `${L.add}: ${it.name}`, "data-k": "+" + it.id, onclick: () => set(it, 1) }, L.addBtn);
 };
 
 const field = (label, tag, key, max, auto, after) => h("label", { class: "fl" }, h("small", {}, label),

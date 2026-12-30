@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   MAX_ORDERS, rupees, parseList, parseProfile, setQty, qtyOf, refresh,
-  totals, canSend, orderText, waHref, pushOrder,
+  totals, canSend, orderText, waHref, pushOrder, carouselNeedsControls,
 } from "./cart.mjs";
 
 const reg = { id: "a", name: "Long Register 200 Pages", pricePaise: 9000, unit: "", thumb: "" };
@@ -122,4 +122,11 @@ test("emoji address cut at the limit still encodes", () => {
   assert.doesNotThrow(() => waHref("911", t));
   const odd = orderText(cart, { ...base, address: "a" + "🏠".repeat(150) });
   assert.doesNotThrow(() => waHref("911", odd));
+});
+
+test("carouselNeedsControls: only several slides without reduced motion", () => {
+  assert.equal(carouselNeedsControls(1, false), false);
+  assert.equal(carouselNeedsControls(2, false), true);
+  assert.equal(carouselNeedsControls(3, true), false);
+  assert.equal(carouselNeedsControls(0, false), false);
 });
