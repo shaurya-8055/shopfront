@@ -478,12 +478,15 @@ func TestPublic_PriceDisplay(t *testing.T) {
 
 func TestPublic_RateLimitSeparate(t *testing.T) {
 	srv, _ := newPublicServer(t, nil)
-	var last int
-	for i := 0; i < 31; i++ {
-		last, _, _ = pubGet(t, srv, "/")
+	// The bucket refills 2 a second while pages render, so which request first gets 429 depends on speed.
+	ok, code := 0, 0
+	for i := 0; i < 60 && code != 429; i++ {
+		if code, _, _ = pubGet(t, srv, "/"); code == 200 {
+			ok++
+		}
 	}
-	if last != 429 {
-		t.Fatalf("31st = %d", last)
+	if code != 429 || ok < 30 {
+		t.Fatalf("last = %d after %d successes, want 429 after at least 30", code, ok)
 	}
 	resp, err := http.Post(srv+"/api/v1/auth/google", "application/json", strings.NewReader(`{"id_token":"x"}`))
 	if err != nil {
