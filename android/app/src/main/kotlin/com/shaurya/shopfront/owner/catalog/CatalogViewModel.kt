@@ -12,6 +12,7 @@ import com.shaurya.shopfront.data.db.CategoryEntity
 import com.shaurya.shopfront.data.db.FtsQuery
 import com.shaurya.shopfront.data.db.OutboxDao
 import com.shaurya.shopfront.data.db.ProductWithCover
+import com.shaurya.shopfront.sync.CatalogRefresher
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -32,6 +33,7 @@ class CatalogViewModel @Inject constructor(
     private val dao: CatalogDao,
     outbox: OutboxDao,
     private val repo: CatalogRepository,
+    private val refresher: CatalogRefresher = CatalogRefresher {},
 ) : ViewModel() {
     val query = MutableStateFlow("")
     val category = MutableStateFlow<String?>(null)
@@ -58,4 +60,16 @@ class CatalogViewModel @Inject constructor(
     fun refreshForeign() { viewModelScope.launch { foreign.value = repo.foreignActorCount() } }
 
     fun setPrice(id: String, paise: Long) { viewModelScope.launch { repo.setPrice(id, paise) } }
+
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = _refreshing
+
+    /** Pull the server's catalogue into Room: on app open and on pull-to-refresh (design section 8). */
+    fun refresh() {
+        if (_refreshing.value) return
+        _refreshing.value = true
+        viewModelScope.launch {
+            try { refresher.refresh() } finally { _refreshing.value = false }
+        }
+    }
 }

@@ -23,12 +23,15 @@ import javax.inject.Singleton
 /** What sign-in and pairing need from sync: a seam so their view models stay unit-testable. */
 fun interface SyncResumer { suspend fun resume() }
 
+/** What the owner catalogue needs from sync: pull now (on app open and pull-to-refresh). */
+fun interface CatalogRefresher { suspend fun refresh() }
+
 @Singleton
 class SyncScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
     private val pull: PullSync,
     private val block: AuthBlock,
-) : SyncResumer {
+) : SyncResumer, CatalogRefresher {
     private var scope: CoroutineScope? = null
     private var loop: Job? = null
 
@@ -71,6 +74,8 @@ class SyncScheduler @Inject constructor(
      */
     suspend fun pullNow(): PullOutcome = pull.pullAll()
 
+    override suspend fun refresh() { pullNow() }
+
     private companion object { const val LOOP_MS = 2 * 60 * 1000L }
 }
 
@@ -78,4 +83,5 @@ class SyncScheduler @Inject constructor(
 @InstallIn(SingletonComponent::class)
 abstract class SyncModule {
     @Binds abstract fun resumer(impl: SyncScheduler): SyncResumer
+    @Binds abstract fun refresher(impl: SyncScheduler): CatalogRefresher
 }

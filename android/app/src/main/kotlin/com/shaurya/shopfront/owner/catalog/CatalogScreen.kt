@@ -58,7 +58,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
@@ -96,6 +98,8 @@ fun CatalogScreen(
     val badge by vm.attentionCount.collectAsStateWithLifecycle()
     var pricing by remember { mutableStateOf<ProductEntity?>(null) }
     LaunchedEffect(Unit) { vm.refreshForeign() }
+    val refreshing by vm.refreshing.collectAsStateWithLifecycle()
+    LifecycleStartEffect(vm) { vm.refresh(); onStopOrDispose {} } // app open or back to the foreground
     val names = categories.associate { it.id to it.nameEn }
 
     Scaffold(
@@ -140,16 +144,18 @@ fun CatalogScreen(
                 if (selected != null) item { OutlinedButton(onClick = { onCategory(selected) }) { Text(stringResource(R.string.owner_edit_category)) } }
             }
             // 88 dp at the bottom: the last row's price stays clear of the Add product button.
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 88.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (items.itemCount == 0) item {
-                    EmptyOrLoading(
-                        loading = items.loadState.refresh is LoadState.Loading,
-                        emptyText = if (query.isNotBlank()) stringResource(R.string.owner_catalog_no_match, query) else stringResource(R.string.owner_catalog_empty),
-                    )
-                }
-                items(items.itemCount, key = items.itemKey { it.product.id }) { i ->
-                    items[i]?.let { row ->
-                        ProductRow(row, names[row.product.categoryId], isHindi()) { pricing = row.product }
+            PullToRefreshBox(isRefreshing = refreshing, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize()) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 88.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (items.itemCount == 0) item {
+                        EmptyOrLoading(
+                            loading = items.loadState.refresh is LoadState.Loading || refreshing,
+                            emptyText = if (query.isNotBlank()) stringResource(R.string.owner_catalog_no_match, query) else stringResource(R.string.owner_catalog_empty),
+                        )
+                    }
+                    items(items.itemCount, key = items.itemKey { it.product.id }) { i ->
+                        items[i]?.let { row ->
+                            ProductRow(row, names[row.product.categoryId], isHindi()) { pricing = row.product }
+                        }
                     }
                 }
             }

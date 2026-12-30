@@ -24,6 +24,7 @@ import com.shaurya.shopfront.data.net.CreateProductBody
 import com.shaurya.shopfront.data.net.ProductDto
 import com.shaurya.shopfront.owner.attention.AttentionViewModel
 import com.shaurya.shopfront.owner.catalog.CatalogViewModel
+import com.shaurya.shopfront.sync.CatalogRefresher
 import com.shaurya.shopfront.owner.category.CategoryEditViewModel
 import com.shaurya.shopfront.owner.edit.ProductEditViewModel
 import com.shaurya.shopfront.owner.edit.RepoEditData
@@ -87,8 +88,8 @@ class OwnerFlowsTest {
     private fun newEdit() = ProductEditViewModel(RepoEditData(db.catalogDao(), repo))
     private fun newCategory() = CategoryEditViewModel(db.catalogDao(), repo)
 
-    private fun show() {
-        val catalog = CatalogViewModel(db.catalogDao(), db.outboxDao(), repo)
+    private fun show(refresher: CatalogRefresher = CatalogRefresher {}) {
+        val catalog = CatalogViewModel(db.catalogDao(), db.outboxDao(), repo, refresher)
         val attention = AttentionViewModel(db.outboxDao(), db.catalogDao(), repo)
         val history = PriceHistoryViewModel(api)
         rule.setContent {
@@ -119,6 +120,13 @@ class OwnerFlowsTest {
 
     private fun openAttention() {
         rule.onNodeWithContentDescription(str(R.string.owner_attention_badge_desc, 1)).performClick()
+    }
+
+    @Test fun openingTheCatalogueDownloadsItFromTheServer() {
+        var pulls = 0
+        show(refresher = { pulls++; db.catalogDao().upsertProducts(listOf(product())) }) // stands in for the server pull
+        waitText("Blue pen")
+        assertEquals(1, pulls)
     }
 
     @Test fun addingAProductWithoutPhotosShowsItAtOnceWhileOffline() {
