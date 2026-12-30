@@ -14,6 +14,7 @@ type PublicQuery struct {
 	Filter     string // "" | "offer" | "u10" | "10to50" | "o50"; anything else = none
 	Sort       string // "" | "price_asc" | "price_desc"; anything else = default
 	ProductID  string // "" = no filter; set = only that visible product
+	NoProducts bool   // categories and counts only: Products, Matching and HasMore stay empty
 }
 
 type PublicCategory struct {
@@ -182,6 +183,9 @@ func (s *Store) PublicCatalog(ctx context.Context, q PublicQuery) (PublicPage, e
 	}
 	for i := range pg.Categories {
 		pg.Categories[i].Count = counts[pg.Categories[i].ID]
+	}
+	if q.NoProducts {
+		return pg, nil
 	}
 
 	where, args := `p.deleted = 0 AND p.is_hidden = 0`, []any{}

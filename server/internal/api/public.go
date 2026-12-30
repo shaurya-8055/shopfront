@@ -161,7 +161,7 @@ func offPercent(price int64, mrp *int64) int {
 type pubLabels struct {
 	Lang, Message, Switch, SwitchLang, All, Search, Go, Ask, AskPrice, More, Directions, NoneFound, NoneYet, OrAsk string
 	Tagline, S1Title, S1Sub, S1Btn, S2Title, S2Sub, S2Btn, S3Title, S3Sub, S3Btn                                   string
-	Trending, SeeAll, AllProducts, BookListMsg, ShopByBrand, MoreIn, Pause, Play                                   string
+	Trending, SeeAll, AllProducts, BookListMsg, ShopByBrand, MoreIn, Pause, Play, NotFound                         string
 	NavHome, NavCats, NavOffers, NavOrders, NavProfile                                                             string
 	OnOffer, U10, R10to50, O50, Sort, SortRec, SortAsc, SortDesc, Item, Items, Off, ResultsFor, Close              string
 }
@@ -179,7 +179,7 @@ var labelsEN = pubLabels{
 	NavHome: "Home", NavCats: "Categories", NavOffers: "Offers", NavOrders: "Orders", NavProfile: "Profile",
 	OnOffer: "On offer", U10: "Under ₹10", R10to50: "₹10 – ₹50", O50: "Above ₹50",
 	Sort: "Sort", SortRec: "Recommended", SortAsc: "Price: low to high", SortDesc: "Price: high to low",
-	Item: "%d item", Items: "%d items", Off: "%d%% OFF", ResultsFor: "Results for", Close: "Close",
+	Item: "%d item", Items: "%d items", Off: "%d%% OFF", ResultsFor: "Results for", Close: "Close", NotFound: "Not found",
 }
 
 var labelsHI = pubLabels{
@@ -195,7 +195,7 @@ var labelsHI = pubLabels{
 	NavHome: "होम", NavCats: "श्रेणियाँ", NavOffers: "ऑफ़र", NavOrders: "ऑर्डर", NavProfile: "प्रोफ़ाइल",
 	OnOffer: "ऑफ़र पर", U10: "₹10 से कम", R10to50: "₹10 – ₹50", O50: "₹50 से ऊपर",
 	Sort: "छाँटें", SortRec: "सुझाए गए", SortAsc: "दाम: कम से ज़्यादा", SortDesc: "दाम: ज़्यादा से कम",
-	Item: "%d सामान", Items: "%d सामान", Off: "%d%% छूट", ResultsFor: "खोज:", Close: "बंद करें",
+	Item: "%d सामान", Items: "%d सामान", Off: "%d%% छूट", ResultsFor: "खोज:", Close: "बंद करें", NotFound: "नहीं मिला",
 }
 
 // jsEN/jsHI are the script's labels, sent as the #i18n JSON.
@@ -321,7 +321,7 @@ func (a *app) publicPage(w http.ResponseWriter, r *http.Request) {
 	home := p == pubParams{Page: 1, Hindi: p.Hindi}
 	p.All = !home && p.Cat == "" && p.P == "" // every list without a category is the All view; its links keep all=1
 	ctx := r.Context()
-	res, err := a.d.Store.PublicCatalog(ctx, store.PublicQuery{CategoryID: p.Cat, Search: p.Q, Page: p.Page, Filter: p.F, Sort: p.Sort, ProductID: p.P})
+	res, err := a.d.Store.PublicCatalog(ctx, store.PublicQuery{CategoryID: p.Cat, Search: p.Q, Page: p.Page, Filter: p.F, Sort: p.Sort, ProductID: p.P, NoProducts: home})
 	if err != nil {
 		storeErr(w, err)
 		return
@@ -440,10 +440,8 @@ func (a *app) publicPage(w http.ResponseWriter, r *http.Request) {
 		}
 		return out
 	}
-	if !v.Home {
-		for _, pr := range res.Products {
-			v.Items = append(v.Items, item(pr))
-		}
+	for _, pr := range res.Products { // none on home
+		v.Items = append(v.Items, item(pr))
 	}
 	if v.Product {
 		v.HeroSub = ""
@@ -466,6 +464,8 @@ func (a *app) publicPage(w http.ResponseWriter, r *http.Request) {
 					v.Shelves = []pubShelf{{Label: fmt.Sprintf(L.MoreIn, v.Cats[i].Label), Href: v.Cats[i].Href, Items: more}}
 				}
 			}
+		} else {
+			v.HeroTitle = L.NotFound
 		}
 	}
 	if v.Home {
@@ -478,6 +478,9 @@ func (a *app) publicPage(w http.ResponseWriter, r *http.Request) {
 			po := pubPoster{Src: "/media/" + b.Sha + ".webp", Alt: b.Title, Eager: i == 0}
 			if l, err := url.ParseQuery(strings.TrimPrefix(b.Href, "?")); err == nil && (l.Get("c") != "" || l.Get("p") != "") {
 				po.Href = at(func(q *pubParams) { q.Cat, q.P = l.Get("c"), l.Get("p") })
+				if po.Alt == "" { // the link needs a name
+					po.Alt = pick(b.Name, b.NameHI)
+				}
 			}
 			v.Posters = append(v.Posters, po)
 		}

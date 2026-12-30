@@ -174,6 +174,10 @@ A photo row has no `updated_by_name`.
 | GET `/api/v1/stats/top-products` | admin | no | 200 `[TopProduct]` |
 | GET `/api/v1/app/latest` | none | no | 200 |
 | GET `/app` | none | no | 200 HTML download page |
+| GET `/api/v1/banners` | admin | no | 200 `[Banner]` |
+| POST `/api/v1/banners` | admin | yes | 201 Banner |
+| PATCH `/api/v1/banners/{id}` | admin | yes | 200 Banner |
+| DELETE `/api/v1/banners/{id}` | admin | yes | 204 |
 | GET `/api/v1/changes` | user/device | no | 200 ChangesPage |
 | GET `/media/<sha>.webp`, `/media/app/shopfront-<n>.apk` | none (no limit) | no | 200 file |
 
@@ -247,6 +251,29 @@ The auth layer adds its codes on top of each route's own: 401, 403 `pending_appr
   - 200 sends `Cache-Control: public, max-age=31536000, immutable`, `Content-Type` `image/webp` or `application/vnd.android.package-archive`, and supports Range requests.
   - A missing file, or any other name, gets 404 JSON with **no** cache header.
   - A download may take up to 10 minutes.
+
+### Website posters (admin)
+
+**Banner**: `{id, sha, title, link_kind, link_id, link_label, position, active, created_at, updated_at}`.
+
+- `link_kind` is `"NONE"`, `"CATEGORY"` or `"PRODUCT"`; `link_id` is null for `NONE`.
+- `link_label` is the target's `name_en`; it is null for `NONE` and when the target is gone.
+- `position` is 0-based, in website order. Banners are website-only and are **not** in the changes feed.
+
+Routes:
+
+- **GET `/banners`**: a top-level array by position, inactive ones included.
+- **POST `/banners`** with `{sha, link_kind, title?, link_id?}`.
+  - Upload the WebP first with `PUT /api/v1/media/{sha}`.
+  - `title` is at most 80 characters.
+  - The new banner is active and goes last.
+- **PATCH `/banners/{id}`** takes any subset of `{title, link_kind, link_id, active, position}`. Errors: 404.
+  - To clear a link send `{"link_kind":"NONE"}`. A bare `"link_id":null` does nothing.
+  - The link target is checked only when the link changes.
+- **DELETE `/banners/{id}`**: 204. The image file is kept. Errors: 404.
+- **Errors for POST and PATCH**:
+  - 422 `validation` with `field` `sha` (POST only: malformed or not uploaded), `title`, `link_kind` or `link_id` (including a missing target).
+  - 409 `too_many_banners`: at most 10 banners can be active.
 
 ### Changes feed
 

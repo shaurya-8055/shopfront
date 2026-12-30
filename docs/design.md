@@ -331,6 +331,7 @@ changed by <name> since" so nothing newer is silently reverted.
 | `POST /api/v1/devices/pair` · `DELETE /api/v1/devices/{id}` | admin | pair / revoke tablet |
 | `POST /api/v1/taps` | display | daily counts |
 | `GET /api/v1/stats/top-products?days=7` | admin | from tap_counts |
+| `GET/POST /api/v1/banners` · `PATCH/DELETE /api/v1/banners/{id}` | admin | website posters |
 | `GET /healthz` | anyone | liveness + DB |
 
 Every write takes `Idempotency-Key`. Owner endpoints need a session; the display token can only

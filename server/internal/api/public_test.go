@@ -732,7 +732,7 @@ func TestPublic_Posters(t *testing.T) {
 	_, _, body = pubGet(t, srv, "/")
 	for _, w := range []string{
 		`<section class="slide poster"><a href="/?c=` + c.ID + `"><img src="/media/s1.webp" width="1200" height="600" alt="Diwali offer"></a></section>`,
-		`<section class="slide poster"><a href="/?p=` + p.ID + `"><img src="/media/s2.webp" width="1200" height="600" loading="lazy" alt=""></a></section>`,
+		`<section class="slide poster"><a href="/?p=` + p.ID + `"><img src="/media/s2.webp" width="1200" height="600" loading="lazy" alt="Flask"></a></section>`,
 		`<section class="slide poster"><img src="/media/s3.webp" width="1200" height="600" loading="lazy" alt="Gone"></section>`,
 		`<section class="slide poster"><img src="/media/s4.webp" width="1200" height="600" loading="lazy" alt=""></section>`,
 	} {
@@ -794,5 +794,37 @@ func TestPublic_PauseButtonMarkup(t *testing.T) {
 	pubBanner(t, st1, "s1", "", "NONE", nil)
 	if _, _, body = pubGet(t, one, "/"); strings.Count(body, `<section class="slide`) != 1 || strings.Contains(body, `class="pause"`) {
 		t.Fatal("single slide must have no pause button")
+	}
+}
+
+// A linked poster without a title is named after its target, so the link is not unnamed.
+func TestPublic_UntitledPosterAlt(t *testing.T) {
+	srv, st := newPublicServer(t, nil)
+	c := pubCategory(t, st, "Bottles", "TILES", false)
+	hi := "बोतलें"
+	if _, err := st.PatchCategory(t.Context(), pubActor(t, st), c.ID, store.CategoryPatch{NameHI: &hi, Set: map[string]bool{"name_hi": true}}); err != nil {
+		t.Fatal(err)
+	}
+	p := pubProduct(t, st, c.ID, "Flask", nil)
+	pubBanner(t, st, "s1", "", "CATEGORY", &c.ID)
+	pubBanner(t, st, "s2", "", "PRODUCT", &p.ID)
+	pubBanner(t, st, "s3", "", "NONE", nil)
+	for url, alts := range map[string][]string{"/": {"Bottles", "Flask", ""}, "/?lang=hi": {"बोतलें", "Flask", ""}} {
+		_, _, body := pubGet(t, srv, url)
+		for i, alt := range alts {
+			m := regexp.MustCompile(fmt.Sprintf(`src="/media/s%d\.webp"[^>]* alt="([^"]*)"`, i+1)).FindStringSubmatch(body)
+			if m == nil || m[1] != alt {
+				t.Errorf("%s s%d: alt = %v, want %q", url, i+1, m, alt)
+			}
+		}
+	}
+}
+
+func TestPublic_MissingProductHeading(t *testing.T) {
+	srv, _ := newPublicServer(t, nil)
+	for url, want := range map[string]string{"/?p=junk": "<h1>Not found</h1>", "/?p=junk&lang=hi": "<h1>नहीं मिला</h1>"} {
+		if _, _, body := pubGet(t, srv, url); !strings.Contains(body, want) || strings.Contains(body, "<h1>All products") {
+			t.Errorf("%s: want %s", url, want)
+		}
 	}
 }

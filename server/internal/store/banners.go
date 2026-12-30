@@ -31,7 +31,11 @@ type BannerPatch struct {
 }
 
 // PublicBanner is what the website renders.
-type PublicBanner struct{ Sha, Title, Href string } // Href "" = no link; "?c=<id>" or "?p=<id>"
+type PublicBanner struct {
+	Sha, Title, Href string  // Href "" = no link; "?c=<id>" or "?p=<id>"
+	Name             string  // the link target's name_en; "" without a link
+	NameHI           *string // and its name_hi
+}
 
 var (
 	ErrTooManyBanners = errors.New("too many active banners")
@@ -268,11 +272,15 @@ func (s *Store) DeleteBanner(ctx context.Context, a Actor, id string) error {
 func (s *Store) PublicBanners(ctx context.Context) ([]PublicBanner, error) {
 	const visible = `FROM products p JOIN categories c ON c.id = p.category_id AND c.deleted = 0 AND c.is_hidden = 0
 		WHERE p.deleted = 0 AND p.is_hidden = 0`
-	rows, err := s.db.QueryContext(ctx, `SELECT sha, title, CASE
+	rows, err := s.db.QueryContext(ctx, `SELECT b.sha, b.title, CASE
 		WHEN link_kind = 'CATEGORY' AND EXISTS (SELECT 1 `+visible+` AND c.id = b.link_id) THEN '?c=' || link_id
 		WHEN link_kind = 'PRODUCT' AND EXISTS (SELECT 1 `+visible+` AND p.id = b.link_id) THEN '?p=' || link_id
-		ELSE '' END
-		FROM banners b WHERE active = 1`+bannerOrder)
+		ELSE '' END,
+		coalesce(c.name_en, p.name_en, ''), coalesce(c.name_hi, p.name_hi)
+		FROM banners b
+		LEFT JOIN categories c ON b.link_kind = 'CATEGORY' AND c.id = b.link_id
+		LEFT JOIN products p ON b.link_kind = 'PRODUCT' AND p.id = b.link_id
+		WHERE b.active = 1 ORDER BY b.position, b.created_at, b.id`)
 	if err != nil {
 		return nil, err
 	}
@@ -280,7 +288,7 @@ func (s *Store) PublicBanners(ctx context.Context) ([]PublicBanner, error) {
 	var out []PublicBanner
 	for rows.Next() {
 		var b PublicBanner
-		if err := rows.Scan(&b.Sha, &b.Title, &b.Href); err != nil {
+		if err := rows.Scan(&b.Sha, &b.Title, &b.Href, &b.Name, &b.NameHI); err != nil {
 			return nil, err
 		}
 		out = append(out, b)

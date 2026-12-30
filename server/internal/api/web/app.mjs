@@ -38,9 +38,16 @@ if (C.carouselNeedsControls(slides.length, matchMedia("(prefers-reduced-motion: 
   let hold = 0, paused = false;
   for (const ev of ["touchstart", "pointerdown", "wheel", "keydown", "focusin"])
     S.addEventListener(ev, () => (hold = Date.now() + 10000), { passive: true });
-  if (pb) pb.hidden = false, pb.onclick = () => pb.setAttribute("aria-pressed", paused = !paused); // fixed label, state in aria-pressed
+  // wide screens can fit every slide: then there is nothing to advance or pause
+  const over = () => S.scrollWidth > S.clientWidth + 5;
+  if (pb) {
+    pb.onclick = () => pb.setAttribute("aria-pressed", paused = !paused); // fixed label, state in aria-pressed
+    const show = () => (pb.hidden = !over());
+    show();
+    addEventListener("resize", show);
+  }
   setInterval(() => {
-    if (paused || Date.now() < hold || document.hidden) return;
+    if (paused || Date.now() < hold || document.hidden || !over()) return;
     const step = slides[1].offsetLeft - slides[0].offsetLeft, end = S.scrollWidth - S.clientWidth - 5;
     S.scrollTo({ left: S.scrollLeft >= end ? 0 : S.scrollLeft + step, behavior: "smooth" });
   }, 5000);
