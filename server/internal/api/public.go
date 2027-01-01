@@ -74,6 +74,11 @@ func askText(name string, pricePaise int64, hindi bool) string {
 	return "Hi, do you have " + name + price + "?"
 }
 
+// giftRank orders the categories the page leads with: gifts, bottles, lunch boxes; 0 for the rest.
+func giftRank(icon string) int { return map[string]int{"gift": 3, "cup-straw": 2, "bento": 1}[icon] }
+
+func isGiftIcon(icon string) bool { return giftRank(icon) > 0 }
+
 // categoryIcon picks a 3D icon from the English category name.
 func categoryIcon(nameEN string) string {
 	if ic := matchIcon(nameEN, iconRules); ic != "" {
@@ -163,6 +168,7 @@ type pubLabels struct {
 	Tagline, S1Title, S1Sub, S1Btn, S2Title, S2Sub, S2Btn, S3Title, S3Sub, S3Btn                                   string
 	Trending, SeeAll, AllProducts, BookListMsg, ShopByBrand, MoreIn, Pause, Play, NotFound                         string
 	NavHome, NavCats, NavOffers, NavOrders, NavProfile                                                             string
+	ShopByCat, Trust1, Trust1Sub, Trust2, Trust2Sub, Trust3, Trust3Sub, FootShop, FootHelp, FootAbout, BookList    string
 	OnOffer, U10, R10to50, O50, Sort, SortRec, SortAsc, SortDesc, Item, Items, Off, ResultsFor, Close              string
 }
 
@@ -170,14 +176,18 @@ var labelsEN = pubLabels{
 	Lang: "en", Message: "Message us", Switch: "हिंदी", SwitchLang: "hi", All: "All", Search: "Search pens, bottles, gifts…",
 	Go: "Search", Ask: "Ask on WhatsApp", AskPrice: "Ask for price", More: "More", Directions: "Directions",
 	NoneFound: "Nothing found for", NoneYet: "Nothing here yet.", OrAsk: "Ask us on WhatsApp",
-	Tagline: "Stationery · Books · Office · Gifts",
-	S1Title: "Stationery, Books & Gifts", S1Sub: "All in one place, at the best prices", S1Btn: "Shop now",
+	Tagline: "Gifts · Stationery · Books · Office",
+	S1Title: "Gifts for every occasion", S1Sub: "Bottles, lunch boxes and gift sets from Milton, Pratap and more", S1Btn: "Shop gifts",
 	S2Title: "Got a school book list?", S2Sub: "Send a photo, we'll pack the whole list", S2Btn: "Send on WhatsApp",
 	S3Title: "We deliver nearby", S3Sub: "Add to cart and order on WhatsApp", S3Btn: "Start shopping",
 	Trending: "Trending this week", SeeAll: "See all", AllProducts: "All products", BookListMsg: "Hi, here is my school book list:",
 	ShopByBrand: "Shop by brand", MoreIn: "More in %s", Pause: "Pause banners", Play: "Play banners",
 	NavHome: "Home", NavCats: "Categories", NavOffers: "Offers", NavOrders: "Orders", NavProfile: "Profile",
-	OnOffer: "On offer", U10: "Under ₹10", R10to50: "₹10 – ₹50", O50: "Above ₹50",
+	ShopByCat: "Shop by category", Trust1: "Order on WhatsApp", Trust1Sub: "Add to cart and send it. We confirm every order.",
+	Trust2: "Pick up or delivery", Trust2Sub: "Collect from the shop or get it delivered nearby.", Trust3: "No online payment",
+	Trust3Sub: "Pay at the shop once your order is ready.", FootShop: "Shop", FootHelp: "Need help?", FootAbout: "Gifts, bottles, lunch boxes, stationery and books.",
+	BookList: "Send your school book list",
+	OnOffer:  "On offer", U10: "Under ₹10", R10to50: "₹10 – ₹50", O50: "Above ₹50",
 	Sort: "Sort", SortRec: "Recommended", SortAsc: "Price: low to high", SortDesc: "Price: high to low",
 	Item: "%d item", Items: "%d items", Off: "%d%% OFF", ResultsFor: "Results for", Close: "Close", NotFound: "Not found",
 }
@@ -186,14 +196,18 @@ var labelsHI = pubLabels{
 	Lang: "hi", Message: "संदेश भेजें", Switch: "English", SwitchLang: "en", All: "सभी", Search: "पेन, बोतल, गिफ्ट खोजें…",
 	Go: "खोजें", Ask: "WhatsApp पर पूछें", AskPrice: "दाम पूछें", More: "और देखें", Directions: "रास्ता",
 	NoneFound: "कुछ नहीं मिला:", NoneYet: "यहाँ अभी कुछ नहीं है।", OrAsk: "WhatsApp पर हमसे पूछें",
-	Tagline: "स्टेशनरी · किताबें · ऑफ़िस · गिफ़्ट",
-	S1Title: "स्टेशनरी, किताबें और गिफ़्ट", S1Sub: "सब एक जगह, सही दाम पर", S1Btn: "देखें",
+	Tagline: "गिफ़्ट · स्टेशनरी · किताबें · ऑफ़िस",
+	S1Title: "हर मौक़े के लिए गिफ़्ट", S1Sub: "Milton, Pratap और दूसरे ब्रांड की बोतलें, लंच बॉक्स और गिफ़्ट सेट", S1Btn: "गिफ़्ट देखें",
 	S2Title: "स्कूल की किताबों की लिस्ट है?", S2Sub: "फ़ोटो भेजें, पूरी लिस्ट हम तैयार करेंगे", S2Btn: "WhatsApp पर भेजें",
 	S3Title: "आस-पास डिलीवरी", S3Sub: "कार्ट में डालें, WhatsApp पर ऑर्डर करें", S3Btn: "ख़रीदारी शुरू करें",
 	Trending: "इस हफ़्ते के ख़ास", SeeAll: "सभी देखें", AllProducts: "सारा सामान", BookListMsg: "नमस्ते, यह मेरी स्कूल की किताबों की लिस्ट है:",
 	ShopByBrand: "ब्रांड से खरीदें", MoreIn: "%s में और", Pause: "बैनर रोकें", Play: "बैनर चलाएँ",
 	NavHome: "होम", NavCats: "श्रेणियाँ", NavOffers: "ऑफ़र", NavOrders: "ऑर्डर", NavProfile: "प्रोफ़ाइल",
-	OnOffer: "ऑफ़र पर", U10: "₹10 से कम", R10to50: "₹10 – ₹50", O50: "₹50 से ऊपर",
+	ShopByCat: "श्रेणी से खरीदें", Trust1: "WhatsApp पर ऑर्डर", Trust1Sub: "कार्ट में डालें और भेजें। हर ऑर्डर हम पक्का करते हैं।",
+	Trust2: "दुकान से लें या डिलीवरी", Trust2Sub: "दुकान से ले जाएँ या आस-पास डिलीवरी पाएँ।", Trust3: "ऑनलाइन पेमेंट नहीं",
+	Trust3Sub: "ऑर्डर तैयार होने पर दुकान पर पेमेंट करें।", FootShop: "ख़रीदारी", FootHelp: "मदद चाहिए?", FootAbout: "गिफ़्ट, बोतलें, लंच बॉक्स, स्टेशनरी और किताबें।",
+	BookList: "स्कूल की किताबों की लिस्ट भेजें",
+	OnOffer:  "ऑफ़र पर", U10: "₹10 से कम", R10to50: "₹10 – ₹50", O50: "₹50 से ऊपर",
 	Sort: "छाँटें", SortRec: "सुझाए गए", SortAsc: "दाम: कम से ज़्यादा", SortDesc: "दाम: ज़्यादा से कम",
 	Item: "%d सामान", Items: "%d सामान", Off: "%d%% छूट", ResultsFor: "खोज:", Close: "बंद करें", NotFound: "नहीं मिला",
 }
@@ -254,7 +268,7 @@ type pubView struct {
 	NoIndex, HasMore, Hindi, Home, All      bool
 	Product, ShowStockSlides                bool
 	Slides                                  int
-	HomeHref, OfferHref, AllHref            string
+	HomeHref, OfferHref, AllHref, GiftHref  string
 	Tiles, Cats, Chips, Brands              []pubLink
 	AllCount                                string
 	HeroTitle, HeroSub, HeroIcon            string
@@ -347,6 +361,12 @@ func (a *app) publicPage(w http.ResponseWriter, r *http.Request) {
 		HomeHref: at(func(*pubParams) {}), OfferHref: at(func(q *pubParams) { q.F = "offer" }),
 		BookWA: waLink(cfg.ShopWhatsApp, L.BookListMsg), HeroTitle: L.AllProducts, HeroIcon: "backpack"}
 	v.AllHref = at(func(q *pubParams) { q.All = true })
+	v.GiftHref = v.AllHref
+	// Gifts lead: gifts, then bottles, then lunch boxes; the rest keep the owner's order.
+	slices.SortStableFunc(res.Categories, func(x, y store.PublicCategory) int {
+		return giftRank(categoryIcon(y.NameEN)) - giftRank(categoryIcon(x.NameEN))
+	})
+	giftSet := false
 	catKnown, total := p.Cat == "", 0
 	for _, c := range res.Categories {
 		catKnown = catKnown || c.ID == p.Cat
@@ -355,6 +375,9 @@ func (a *app) publicPage(w http.ResponseWriter, r *http.Request) {
 		cat := c.ID
 		v.Cats = append(v.Cats, pubLink{Label: name, Href: at(func(q *pubParams) { q.Cat = cat }), Icon: icon,
 			Count: items(c.Count), On: c.ID == p.Cat})
+		if !giftSet && isGiftIcon(icon) {
+			v.GiftHref, giftSet = v.Cats[len(v.Cats)-1].Href, true
+		}
 		if c.ID == p.Cat {
 			v.Title += " – " + name
 			v.HeroTitle, v.HeroSub, v.HeroIcon = name, items(c.Count), icon

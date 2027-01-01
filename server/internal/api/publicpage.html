@@ -39,13 +39,19 @@
 <div class="car">{{if gt .Slides 1}}<button class="pause" type="button" aria-pressed="false" aria-label="{{index .I18n "pause"}}" hidden><svg class="ip" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg><svg class="iy" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z"/></svg></button>{{end}}
 <div class="slides">
 {{range .Posters}}<section class="slide poster">{{if .Href}}<a href="{{.Href}}">{{end}}<img src="{{.Src}}" width="1200" height="600"{{if not .Eager}} loading="lazy"{{end}} alt="{{.Alt}}">{{if .Href}}</a>{{end}}</section>
-{{end}}{{if .ShowStockSlides}}<section class="slide s1"><div class="sx"><h2>{{.L.S1Title}}</h2><p>{{.L.S1Sub}}</p><a class="bbtn" href="{{.AllHref}}">{{.L.S1Btn}} →</a></div>
-<img class="i1" src="{{asset "books.webp"}}" width="128" height="128" alt=""><img class="i2" src="{{asset "pencil.webp"}}" width="128" height="128" alt=""><img class="i3" src="{{asset "gift.webp"}}" width="128" height="128" alt=""></section>
+{{end}}{{if .ShowStockSlides}}<section class="slide s1"><span class="rib" aria-hidden="true"></span><div class="sx"><h2>{{.L.S1Title}}</h2><p>{{.L.S1Sub}}</p><a class="bbtn" href="{{.GiftHref}}">{{.L.S1Btn}} →</a></div>
+<img class="i1" src="{{asset "gift.webp"}}" width="128" height="128" alt=""><img class="i2" src="{{asset "cup-straw.webp"}}" width="128" height="128" alt=""><img class="i3" src="{{asset "bento.webp"}}" width="128" height="128" alt=""></section>
 {{end}}{{if .WhatsApp}}<section class="slide s2"><div class="sx"><h2>{{.L.S2Title}}</h2><p>{{.L.S2Sub}}</p><a class="bbtn" href="{{.BookWA}}">{{.L.S2Btn}} →</a></div>
 <img class="i1" src="{{asset "backpack.webp"}}" width="128" height="128" loading="lazy" alt=""><img class="i2" src="{{asset "memo.webp"}}" width="128" height="128" loading="lazy" alt=""><img class="i3" src="{{asset "open-book.webp"}}" width="128" height="128" loading="lazy" alt=""></section>
 {{if .ShowStockSlides}}<section class="slide s3"><div class="sx"><h2>{{.L.S3Title}}</h2><p>{{.L.S3Sub}}</p><a class="bbtn" href="{{.AllHref}}">{{.L.S3Btn}} →</a></div>
 <img class="i1" src="{{asset "notebook.webp"}}" width="128" height="128" loading="lazy" alt=""><img class="i2" src="{{asset "crayon.webp"}}" width="128" height="128" loading="lazy" alt=""><img class="i3" src="{{asset "scissors.webp"}}" width="128" height="128" loading="lazy" alt=""></section>{{end}}{{end}}
 </div></div>
+{{if .WhatsApp}}<ul class="trust">
+<li><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5 5.3 16A8 8 0 1 1 8 18.7z"/><path d="M9 11h6M9 14h4" stroke-linecap="round"/></svg><div><b>{{.L.Trust1}}</b><span>{{.L.Trust1Sub}}</span></div></li>
+<li><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.5 5 4h14l2 5.5"/><path d="M3 9.5h18v1a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M5 13v7h14v-7M10 20v-4h4v4"/></svg><div><b>{{.L.Trust2}}</b><span>{{.L.Trust2Sub}}</span></div></li>
+<li><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5h10M7 9h10M13 5c3 0 3 8 0 8H7l7 7"/></svg><div><b>{{.L.Trust3}}</b><span>{{.L.Trust3Sub}}</span></div></li>
+</ul>{{end}}
+<div class="sec tsec"><h2>{{.L.ShopByCat}}</h2></div>
 <nav class="tiles" aria-label="{{.L.NavCats}}">{{range .Tiles}}<a class="tile" href="{{.Href}}">{{if .Icon}}<img src="{{asset (print .Icon ".webp")}}" width="40" height="40" alt="">{{else}}{{template "grid"}}{{end}}<span>{{.Label}}</span></a>{{end}}</nav>
 {{if .Brands}}<div class="sec"><h2>{{.L.ShopByBrand}}</h2></div>
 <nav class="chips brands" aria-label="{{.L.ShopByBrand}}">{{range .Brands}}<a class="chip" href="{{.Href}}">{{.Label}}</a>{{end}}</nav>{{end}}
@@ -75,12 +81,14 @@
 {{end}}
 </main>
 </div>
-<footer>
-<b>{{.Shop}}</b>
+<footer><div class="fw">
+<div class="fb"><b>{{.Shop}}</b><p>{{.L.FootAbout}}</p></div>
+<nav class="fc fshop" aria-label="{{.L.FootShop}}"><b>{{.L.FootShop}}</b>{{range .Cats}}<a href="{{.Href}}">{{.Label}}</a>{{end}}<a href="{{.OfferHref}}">{{.L.OnOffer}}</a></nav>
+<div class="fc"><b class="fh">{{.L.FootHelp}}</b>
+{{if .WhatsApp}}<a href="https://wa.me/{{.WhatsApp}}">WhatsApp: +{{.WhatsApp}}</a><a class="fx" href="{{.BookWA}}">{{.L.BookList}}</a>{{end}}
 {{if .Maps}}<a href="{{.Maps}}">{{.L.Directions}}</a>{{end}}
-{{if .WhatsApp}}<a href="https://wa.me/{{.WhatsApp}}">WhatsApp: +{{.WhatsApp}}</a>{{end}}
-<a href="{{.SwitchHref}}" lang="{{.L.SwitchLang}}">{{.L.Switch}}</a>
-</footer>
+<a href="{{.SwitchHref}}" lang="{{.L.SwitchLang}}">{{.L.Switch}}</a></div>
+</div></footer>
 <nav class="bn">
 <a href="{{.HomeHref}}"{{if .Home}} class="on" aria-current="page"{{end}}><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>{{.L.NavHome}}</a>
 <a href="#cats">{{template "grid"}}{{.L.NavCats}}</a>

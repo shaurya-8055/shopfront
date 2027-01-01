@@ -632,11 +632,32 @@ func TestPublic_BrandChips(t *testing.T) {
 	c := pubCategory(t, st, "Bottles", "TILES", false)
 	pubProduct(t, st, c.ID, "Milton Thermosteel Flask", nil)
 	_, _, body := pubGet(t, srv, "/")
-	if !strings.Contains(body, "Shop by brand") || !strings.Contains(body, `href="/?q=Milton"`) || strings.Contains(body, "Pratap") {
+	if !strings.Contains(body, "Shop by brand") || !strings.Contains(body, `href="/?q=Milton"`) || strings.Contains(body, `href="/?q=Pratap"`) {
 		t.Fatal("brand chips: Milton only")
 	}
 	if _, _, body = pubGet(t, srv, "/?c="+c.ID); strings.Contains(body, "Shop by brand") {
 		t.Fatal("brands are on home only")
+	}
+}
+
+func TestPublic_GiftsLead(t *testing.T) {
+	srv, st := newPublicServer(t, waCfg)
+	pens := pubCategory(t, st, "Pens", "TILES", false)
+	lunch := pubCategory(t, st, "Lunch Boxes", "TILES", false)
+	bottles := pubCategory(t, st, "Bottles", "TILES", false)
+	gifts := pubCategory(t, st, "Gift Boxes", "TILES", false)
+	for _, c := range []store.Category{pens, lunch, bottles, gifts} {
+		pubProduct(t, st, c.ID, c.NameEN+" item", nil)
+	}
+	_, _, body := pubGet(t, srv, "/")
+	order := []string{"Gift Boxes item", "Bottles item", "Lunch Boxes item", "Pens item"} // shelves: gifts, bottles, lunch, then the rest
+	for i := 1; i < len(order); i++ {
+		if strings.Index(body, order[i-1]) > strings.Index(body, order[i]) {
+			t.Fatalf("%q should come before %q", order[i-1], order[i])
+		}
+	}
+	if !strings.Contains(body, `class="bbtn" href="/?c=`+gifts.ID+`"`) {
+		t.Fatal("the gift banner's button opens the gift category")
 	}
 }
 
